@@ -1,0 +1,271 @@
+/* ==UserStyle==
+@name           Google Search Tweaks
+@namespace      Leftium.com
+@version        0.1.0
+@description    Kagi-inspired Google Search redesign in pure CSS: title above URL, single-row URL info, smaller unbadged favicons, and clean three-dot menu alignment.
+@author         Leftium
+@license        MIT
+@preprocessor   default
+==/UserStyle== */
+
+@-moz-document regexp("^https://(?:www\\.)?google\\.[^/]+/search\\?.*")
+{
+	/* Scope tightly to organic result headers inside #search and #botstuff
+	 * (excluding Knowledge Panel #rhs and Sponsored/Ad containers). */
+	:is(#search, #botstuff)
+		div:has(> span > a > h3):has(> span > a > div cite):not(
+			#rhs *,
+			#tads *,
+			#tadsb *,
+			[data-text-ad] *
+		) {
+		--gst-text: var(--YLNNHc, var(--COEmY, currentColor));
+		--gst-muted: var(--bbQxAb, var(--IXoxUe, color-mix(in srgb, var(--gst-text) 72%, transparent)));
+		--gst-favicon-size: 16px;
+		--gst-favicon-gap: 6px;
+		--gst-url-row-height: 20px;
+		--gst-url-font-size: 13px;
+		--gst-menu-size: 22px;
+		--gst-url-max-width: calc(100% - 32px);
+
+		/* Google currently lays out the header container as column-reverse with the
+		 * link wrapper flipped via scaleY(-1), plus an invisible sibling spacer row
+		 * holding the three-dot menu (and optional badges like PDF). Flipping back
+		 * to normal column flow puts the title first and anchors the menu row to
+		 * the bottom URL row regardless of multi-line title wrapping. */
+		display: flex !important;
+		flex-direction: column !important;
+		align-items: stretch !important;
+		margin-block-end: 4px !important;
+
+		/* 1. Title above URL info (reset scaleY(-1) inversion and enforce order). */
+		& > span:has(> a > h3) {
+			position: static !important;
+			display: block !important;
+			transform: none !important;
+
+			& > a:has(> h3) {
+				display: flex !important;
+				flex-direction: column !important;
+				align-items: flex-start !important;
+				width: 100% !important;
+				max-width: 100% !important;
+				pointer-events: none !important;
+
+				& > h3 {
+					order: 1 !important;
+					position: static !important;
+					transform: none !important;
+					margin: 0 !important;
+					padding: 0 0 2px !important;
+					max-width: 100% !important;
+					pointer-events: auto !important;
+				}
+
+				& > br {
+					display: none !important;
+				}
+
+				& > div:has(cite) {
+					order: 2 !important;
+					position: static !important;
+					transform: none !important;
+					pointer-events: auto !important;
+				}
+			}
+		}
+
+		/* 2. Single-row URL info + 3. Smaller unbadged 16px favicon.
+		 * Applied symmetrically to both the visible URL block inside <a> and
+		 * Google's invisible width-matching spacer inside the sibling menu row so
+		 * inline badges (e.g. PDF) and the ⋮ button stay aligned to the URL end. */
+		& > span > a > div:has(cite),
+		& > div:has([role='button']) > div:has(cite) {
+			min-width: 0 !important;
+			max-width: var(--gst-url-max-width) !important;
+			height: var(--gst-url-row-height) !important;
+			min-height: var(--gst-url-row-height) !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			line-height: var(--gst-url-row-height) !important;
+
+			& > div:has(> div > div > cite) {
+				display: flex !important;
+				flex-direction: row !important;
+				align-items: center !important;
+				height: var(--gst-url-row-height) !important;
+				min-height: var(--gst-url-row-height) !important;
+				min-width: 0 !important;
+
+				/* Favicon container (covers both 18px-in-circular-badge and 26px-badged-img
+				 * variants, plus fallback SVGs and the ghost spacer's empty icon box). */
+				& > span[aria-hidden='true'] {
+					display: inline-flex !important;
+					align-items: center !important;
+					justify-content: center !important;
+					flex: 0 0 auto !important;
+					width: var(--gst-favicon-size) !important;
+					height: var(--gst-favicon-size) !important;
+					margin: 0 !important;
+					margin-inline-end: var(--gst-favicon-gap) !important;
+					padding: 0 !important;
+					background: transparent !important;
+					border: 0 !important;
+					border-radius: 0 !important;
+
+					& > span,
+					& > div,
+					& > span > div,
+					& img,
+					& svg {
+						display: block !important;
+						width: var(--gst-favicon-size) !important;
+						height: var(--gst-favicon-size) !important;
+						min-width: var(--gst-favicon-size) !important;
+						min-height: var(--gst-favicon-size) !important;
+						max-width: var(--gst-favicon-size) !important;
+						max-height: var(--gst-favicon-size) !important;
+						margin: 0 !important;
+						padding: 0 !important;
+						background: transparent !important;
+						border: 0 !important;
+						border-radius: 2px !important;
+						box-shadow: none !important;
+						object-fit: contain !important;
+					}
+				}
+
+				/* Text column holding line 1 (site name) and line 2 (<cite>). */
+				& > div:has(> div > cite) {
+					display: flex !important;
+					flex-direction: row !important;
+					align-items: center !important;
+					min-width: 0 !important;
+					height: var(--gst-url-row-height) !important;
+					line-height: var(--gst-url-row-height) !important;
+					overflow: hidden !important;
+
+					/* On standard organic results with breadcrumb <cite> (has child <span>),
+					 * hide the redundant site-name line so only favicon + URL shows. */
+					&:has(> div > cite > span) > div:not(:has(> cite)) {
+						display: none !important;
+					}
+
+					/* Keep <cite> (and site name on cards without breadcrumb spans, such as
+					 * Reddit/YouTube/Instagram metadata or root domains) on one compact row. */
+					& > div:has(> cite),
+					&:not(:has(> div > cite > span)) > div:not(:has(> cite)) {
+						display: inline-flex !important;
+						align-items: center !important;
+						flex: 0 1 auto !important;
+						min-width: 0 !important;
+						height: var(--gst-url-row-height) !important;
+						line-height: var(--gst-url-row-height) !important;
+						margin: 0 !important;
+						padding: 0 !important;
+					}
+
+					& > div > cite,
+					&:not(:has(> div > cite > span)) > div:not(:has(> cite)) > span {
+						display: block !important;
+						height: var(--gst-url-row-height) !important;
+						margin: 0 !important;
+						padding: 0 !important;
+						font-size: var(--gst-url-font-size) !important;
+						line-height: var(--gst-url-row-height) !important;
+						white-space: nowrap !important;
+						overflow: hidden !important;
+						text-overflow: ellipsis !important;
+					}
+
+					&:not(:has(> div > cite > span)) > div:not(:has(> cite)) {
+						& > span {
+							color: var(--gst-text) !important;
+						}
+
+						&:has(> span:not(:empty)):has(~ div > cite:not(:empty))::after {
+							content: '·';
+							flex: 0 0 auto;
+							margin-inline: 5px;
+							color: var(--gst-muted);
+							font-size: var(--gst-url-font-size);
+							line-height: var(--gst-url-row-height);
+						}
+					}
+				}
+			}
+		}
+
+		/* 4. Three-dot (⋮ / "About this result") menu row:
+		 * Re-center vertically onto the bottom URL row and soften resting opacity. */
+		& > div:has([role='button']) {
+			position: relative !important;
+			top: calc(var(--gst-url-row-height) / -2) !important;
+			bottom: auto !important;
+			height: 0 !important;
+			max-height: 0 !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			display: flex !important;
+			flex-direction: row !important;
+			align-items: center !important;
+			pointer-events: none !important;
+
+			& > div:has([role='button']) {
+				position: relative !important;
+				inset: auto !important;
+				display: inline-flex !important;
+				align-items: center !important;
+				justify-content: center !important;
+				flex: 0 0 auto !important;
+				width: var(--gst-menu-size) !important;
+				height: var(--gst-url-row-height) !important;
+				margin: 0 !important;
+				margin-inline-start: 4px !important;
+				padding: 0 !important;
+				pointer-events: auto !important;
+				opacity: 0.45;
+
+				@media (prefers-reduced-motion: no-preference) {
+					transition: opacity 0.15s ease;
+				}
+
+				& > div:has([role='button']),
+				& :is(div, span):has(> [role='button']) {
+					display: inline-flex !important;
+					align-items: center !important;
+					justify-content: center !important;
+					width: var(--gst-menu-size) !important;
+					height: var(--gst-url-row-height) !important;
+					line-height: 1 !important;
+					margin: 0 !important;
+					padding: 0 !important;
+				}
+
+				& [role='button'] {
+					display: inline-flex !important;
+					align-items: center !important;
+					justify-content: center !important;
+					width: var(--gst-menu-size) !important;
+					height: var(--gst-menu-size) !important;
+					padding: 0 !important;
+					margin: 0 !important;
+
+					& > span {
+						position: static !important;
+						inset: auto !important;
+						display: inline-flex !important;
+						align-items: center !important;
+						justify-content: center !important;
+						width: var(--gst-menu-size) !important;
+						height: var(--gst-menu-size) !important;
+					}
+				}
+			}
+		}
+
+		&:is(:hover, :focus-within) > div:has([role='button']) > div:has([role='button']) {
+			opacity: 1;
+		}
+	}
+}

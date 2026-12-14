@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         Google Search Tweaks
+// @name         Google Search Result Tweaks
 // @namespace    Leftium.com
 // @author       Leftium
 // @version      0.1.0
-// @description  Kagi-inspired Google Search redesign: title above URL, simplified single-row URLs, unbadged 16px favicons, pinned Web tab after All, and DOM-aligned three-dot menu.
+// @description  Kagi-inspired Google Search result redesign: title above URL, simplified single-row URLs, unbadged 16px favicons, pinned Web tab after All, and inline three-dot menu.
 // @license      MIT
 // @include      /^https:\/\/(?:www\.)?google\.[^/]+\/search\?.*/
 // @noframes
@@ -19,17 +19,8 @@
 	const HEADER_SELECTOR =
 		':is(#search, #botstuff) div:not([data-gst-processed]):has(> span > a > h3):has(> span > a > div cite):not(#rhs *, #tads *, #tadsb *, [data-text-ad] *)';
 
-	// BEGIN:SYNCED_CSS
-	const BASE_CSS = `
-/* Scope tightly to organic result headers inside #search and #botstuff
- * (excluding Knowledge Panel #rhs and Sponsored/Ad containers). */
-:is(#search, #botstuff)
-	div:has(> span > a > h3):has(> span > a > div cite):not(
-		#rhs *,
-		#tads *,
-		#tadsb *,
-		[data-text-ad] *
-	) {
+	const CSS = `
+html.${ROOT_CLASS} {
 	--gst-text: var(--YLNNHc, var(--COEmY, currentColor));
 	--gst-muted: var(--bbQxAb, var(--IXoxUe, color-mix(in srgb, var(--gst-text) 72%, transparent)));
 	--gst-favicon-size: 16px;
@@ -37,80 +28,177 @@
 	--gst-url-row-height: 20px;
 	--gst-url-font-size: 13px;
 	--gst-menu-size: 22px;
-	--gst-url-max-width: calc(100% - 32px);
+	--gst-menu-gap: 8px;
 
-	/* Google currently lays out the header container as column-reverse with the
-	 * link wrapper flipped via scaleY(-1), plus an invisible sibling spacer row
-	 * holding the three-dot menu (and optional badges like PDF). Flipping back
-	 * to normal column flow puts the title first and anchors the menu row to
-	 * the bottom URL row regardless of multi-line title wrapping. */
-	display: flex !important;
-	flex-direction: column !important;
-	align-items: stretch !important;
-	margin-block-end: 4px !important;
+	& [data-gst-hidden-more='1'] {
+		display: none !important;
+	}
 
-	/* 1. Title above URL info (reset scaleY(-1) inversion and enforce order). */
-	& > span:has(> a > h3) {
-		position: static !important;
-		display: block !important;
-		transform: none !important;
+	/* Frame-0 pre-process FOUC guard: keeps title above URL and locks URL row height
+	 * while HTML is still streaming or before rAF processes infinite-scroll batches.
+	 * Short-circuits immediately once JS stamps data-gst-processed='1'. */
+	&
+		:is(#search, #botstuff)
+		div:not([data-gst-processed='1']):has(> span > a > h3):has(> span > a > div cite):not(
+			#rhs *,
+			#tads *,
+			#tadsb *,
+			[data-text-ad] *
+		) {
+		display: flex !important;
+		flex-direction: column !important;
+		align-items: stretch !important;
+		margin-block-end: 4px !important;
 
-		& > a:has(> h3) {
-			display: flex !important;
-			flex-direction: column !important;
-			align-items: flex-start !important;
-			width: 100% !important;
-			max-width: 100% !important;
-			pointer-events: none !important;
+		& > span:has(> a > h3) {
+			position: static !important;
+			display: block !important;
+			transform: none !important;
 
-			& > h3 {
-				order: 1 !important;
-				position: static !important;
-				transform: none !important;
-				margin: 0 !important;
-				padding: 0 0 2px !important;
+			& > a:has(> h3) {
+				display: flex !important;
+				flex-direction: column !important;
+				align-items: flex-start !important;
+				width: 100% !important;
 				max-width: 100% !important;
-				pointer-events: auto !important;
-			}
+				pointer-events: none !important;
 
-			& > br {
-				display: none !important;
-			}
+				& > h3 {
+					order: 1 !important;
+					position: static !important;
+					transform: none !important;
+					margin: 0 !important;
+					padding: 0 0 2px !important;
+					max-width: 100% !important;
+					pointer-events: auto !important;
+				}
 
-			& > div:has(cite) {
-				order: 2 !important;
-				position: static !important;
-				transform: none !important;
-				pointer-events: auto !important;
+				& > br {
+					display: none !important;
+				}
+
+				& > div:has(cite) {
+					order: 2 !important;
+					position: static !important;
+					transform: none !important;
+					height: var(--gst-url-row-height) !important;
+					min-height: var(--gst-url-row-height) !important;
+					margin: 0 !important;
+					padding: 0 !important;
+					overflow: hidden !important;
+					pointer-events: auto !important;
+
+					& span[aria-hidden='true'] {
+						width: var(--gst-favicon-size) !important;
+						height: var(--gst-favicon-size) !important;
+						background: transparent !important;
+						border: 0 !important;
+					}
+				}
 			}
+		}
+
+		/* Visually suppress the unmoved ghost menu row without changing visibility
+		 * so findVisibleBadges() can still read computed visibility on inline badges. */
+		& > div:has([role='button']) {
+			height: 0 !important;
+			max-height: 0 !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			overflow: hidden !important;
+			opacity: 0 !important;
+			pointer-events: none !important;
 		}
 	}
 
-	/* 2. Single-row URL info + 3. Smaller unbadged 16px favicon.
-	 * Applied symmetrically to both the visible URL block inside <a> and
-	 * Google's invisible width-matching spacer inside the sibling menu row so
-	 * inline badges (e.g. PDF) and the ⋮ button stay aligned to the URL end. */
-	& > span > a > div:has(cite),
-	& > div:has([role='button']) > div:has(cite) {
-		min-width: 0 !important;
-		max-width: var(--gst-url-max-width) !important;
-		height: var(--gst-url-row-height) !important;
-		min-height: var(--gst-url-row-height) !important;
-		margin: 0 !important;
-		padding: 0 !important;
-		line-height: var(--gst-url-row-height) !important;
+	/* Processed organic result headers (flat class/attribute selectors, zero :has()). */
+	& div[data-gst-processed='1'] {
+		display: flex !important;
+		flex-direction: column !important;
+		align-items: stretch !important;
+		margin-block-end: 4px !important;
 
-		& > div:has(> div > div > cite) {
+		& > [data-gst-ghost='1'] {
+			display: none !important;
+		}
+
+		& > .gst-title-wrap {
+			position: static !important;
+			display: block !important;
+			transform: none !important;
+
+			& > a {
+				display: flex !important;
+				flex-direction: column !important;
+				align-items: flex-start !important;
+				width: 100% !important;
+				max-width: 100% !important;
+				pointer-events: none !important;
+
+				& > h3 {
+					position: static !important;
+					transform: none !important;
+					margin: 0 !important;
+					padding: 0 0 2px !important;
+					max-width: 100% !important;
+					pointer-events: auto !important;
+				}
+
+				& > br {
+					display: none !important;
+				}
+			}
+		}
+
+		& > span.gst-url-row {
 			display: flex !important;
 			flex-direction: row !important;
 			align-items: center !important;
+			gap: 4px !important;
+			max-width: 100% !important;
+			min-width: 0 !important;
 			height: var(--gst-url-row-height) !important;
 			min-height: var(--gst-url-row-height) !important;
-			min-width: 0 !important;
+			margin: 0 !important;
+			padding: 0 !important;
 
-			/* Favicon container (covers both 18px-in-circular-badge and 26px-badged-img
-			 * variants, plus fallback SVGs and the ghost spacer's empty icon box). */
-			& > span[aria-hidden='true'] {
+			& > a.gst-url-link {
+				display: flex !important;
+				align-items: center !important;
+				flex: 0 1 auto !important;
+				min-width: 0 !important;
+				max-width: 100% !important;
+				height: var(--gst-url-row-height) !important;
+				color: inherit !important;
+				text-decoration: none !important;
+				pointer-events: auto !important;
+			}
+
+			& .gst-url-box {
+				position: static !important;
+				transform: none !important;
+				min-width: 0 !important;
+				max-width: 100% !important;
+				width: auto !important;
+				height: var(--gst-url-row-height) !important;
+				min-height: var(--gst-url-row-height) !important;
+				margin: 0 !important;
+				padding: 0 !important;
+				line-height: var(--gst-url-row-height) !important;
+				pointer-events: auto !important;
+			}
+
+			& .gst-url-inner {
+				display: flex !important;
+				flex-direction: row !important;
+				align-items: center !important;
+				height: var(--gst-url-row-height) !important;
+				min-height: var(--gst-url-row-height) !important;
+				min-width: 0 !important;
+			}
+
+			/* Unbadged 16x16 favicon (covers both 18px-in-circle and 26px-badged variants). */
+			& .gst-favicon {
 				display: inline-flex !important;
 				align-items: center !important;
 				justify-content: center !important;
@@ -146,8 +234,7 @@
 				}
 			}
 
-			/* Text column holding line 1 (site name) and line 2 (<cite>). */
-			& > div:has(> div > cite) {
+			& .gst-text-col {
 				display: flex !important;
 				flex-direction: row !important;
 				align-items: center !important;
@@ -155,175 +242,44 @@
 				height: var(--gst-url-row-height) !important;
 				line-height: var(--gst-url-row-height) !important;
 				overflow: hidden !important;
-
-				/* On standard organic results with breadcrumb <cite> (has child <span>),
-				 * hide the redundant site-name line so only favicon + URL shows. */
-				&:has(> div > cite > span) > div:not(:has(> cite)) {
-					display: none !important;
-				}
-
-				/* Keep <cite> (and site name on cards without breadcrumb spans, such as
-				 * Reddit/YouTube/Instagram metadata or root domains) on one compact row. */
-				& > div:has(> cite),
-				&:not(:has(> div > cite > span)) > div:not(:has(> cite)) {
-					display: inline-flex !important;
-					align-items: center !important;
-					flex: 0 1 auto !important;
-					min-width: 0 !important;
-					height: var(--gst-url-row-height) !important;
-					line-height: var(--gst-url-row-height) !important;
-					margin: 0 !important;
-					padding: 0 !important;
-				}
-
-				& > div > cite,
-				&:not(:has(> div > cite > span)) > div:not(:has(> cite)) > span {
-					display: block !important;
-					height: var(--gst-url-row-height) !important;
-					margin: 0 !important;
-					padding: 0 !important;
-					font-size: var(--gst-url-font-size) !important;
-					line-height: var(--gst-url-row-height) !important;
-					white-space: nowrap !important;
-					overflow: hidden !important;
-					text-overflow: ellipsis !important;
-				}
-
-				&:not(:has(> div > cite > span)) > div:not(:has(> cite)) {
-					& > span {
-						color: var(--gst-text) !important;
-					}
-
-					&:has(> span:not(:empty)):has(~ div > cite:not(:empty))::after {
-						content: '·';
-						flex: 0 0 auto;
-						margin-inline: 5px;
-						color: var(--gst-muted);
-						font-size: var(--gst-url-font-size);
-						line-height: var(--gst-url-row-height);
-					}
-				}
-			}
-		}
-	}
-
-	/* 4. Three-dot (⋮ / "About this result") menu row:
-	 * Re-center vertically onto the bottom URL row and soften resting opacity. */
-	& > div:has([role='button']) {
-		position: relative !important;
-		top: calc(var(--gst-url-row-height) / -2) !important;
-		bottom: auto !important;
-		height: 0 !important;
-		max-height: 0 !important;
-		margin: 0 !important;
-		padding: 0 !important;
-		display: flex !important;
-		flex-direction: row !important;
-		align-items: center !important;
-		pointer-events: none !important;
-
-		& > div:has([role='button']) {
-			position: relative !important;
-			inset: auto !important;
-			display: inline-flex !important;
-			align-items: center !important;
-			justify-content: center !important;
-			flex: 0 0 auto !important;
-			width: var(--gst-menu-size) !important;
-			height: var(--gst-url-row-height) !important;
-			margin: 0 !important;
-			margin-inline-start: 4px !important;
-			padding: 0 !important;
-			pointer-events: auto !important;
-			opacity: 0.45;
-
-			@media (prefers-reduced-motion: no-preference) {
-				transition: opacity 0.15s ease;
 			}
 
-			& > div:has([role='button']),
-			& :is(div, span):has(> [role='button']) {
+			& .gst-cite-wrap,
+			& .gst-site-wrap {
 				display: inline-flex !important;
-				align-items: center !important;
-				justify-content: center !important;
-				width: var(--gst-menu-size) !important;
-				height: var(--gst-url-row-height) !important;
-				line-height: 1 !important;
-				margin: 0 !important;
-				padding: 0 !important;
-			}
-
-			& [role='button'] {
-				display: inline-flex !important;
-				align-items: center !important;
-				justify-content: center !important;
-				width: var(--gst-menu-size) !important;
-				height: var(--gst-menu-size) !important;
-				padding: 0 !important;
-				margin: 0 !important;
-
-				& > span {
-					position: static !important;
-					inset: auto !important;
-					display: inline-flex !important;
-					align-items: center !important;
-					justify-content: center !important;
-					width: var(--gst-menu-size) !important;
-					height: var(--gst-menu-size) !important;
-				}
-			}
-		}
-	}
-
-	&:is(:hover, :focus-within) > div:has([role='button']) > div:has([role='button']) {
-		opacity: 1;
-	}
-}
-`;
-	// END:SYNCED_CSS
-
-	// JS-enhanced rules layered on top of BASE_CSS via html.gst-js so they work
-	// standalone and cleanly supersede the pure-CSS UserStyle if both are active.
-	const ENHANCED_CSS = `
-html.${ROOT_CLASS} {
-	& [data-gst-hidden-more='1'] {
-		display: none !important;
-	}
-
-	& :is(#search, #botstuff) div[data-gst-processed='1']:not(#rhs *, #tads *, #tadsb *, [data-text-ad] *) {
-		& > [data-gst-ghost='1'] {
-			display: none !important;
-		}
-
-		& > span.gst-url-row {
-			display: flex !important;
-			flex-direction: row !important;
-			align-items: center !important;
-			gap: 4px !important;
-			max-width: 100% !important;
-			min-width: 0 !important;
-			height: var(--gst-url-row-height, 20px) !important;
-			min-height: var(--gst-url-row-height, 20px) !important;
-			margin: 0 !important;
-			padding: 0 !important;
-
-			& > a.gst-url-link {
-				display: flex !important;
 				align-items: center !important;
 				flex: 0 1 auto !important;
 				min-width: 0 !important;
-				max-width: 100% !important;
-				height: var(--gst-url-row-height, 20px) !important;
-				color: inherit !important;
-				text-decoration: none !important;
-				pointer-events: auto !important;
+				height: var(--gst-url-row-height) !important;
+				line-height: var(--gst-url-row-height) !important;
+				margin: 0 !important;
+				padding: 0 !important;
+			}
 
-				& > div:has(cite) {
-					max-width: 100% !important;
-					min-width: 0 !important;
-					width: auto !important;
-					pointer-events: auto !important;
-				}
+			& .gst-cite-wrap > cite,
+			& .gst-site-wrap > span {
+				display: block !important;
+				height: var(--gst-url-row-height) !important;
+				margin: 0 !important;
+				padding: 0 !important;
+				font-size: var(--gst-url-font-size) !important;
+				line-height: var(--gst-url-row-height) !important;
+				white-space: nowrap !important;
+				overflow: hidden !important;
+				text-overflow: ellipsis !important;
+			}
+
+			& .gst-site-wrap > span {
+				color: var(--gst-text) !important;
+			}
+
+			& .gst-has-sep::after {
+				content: '·';
+				flex: 0 0 auto;
+				margin-inline: 5px;
+				color: var(--gst-muted);
+				font-size: var(--gst-url-font-size);
+				line-height: var(--gst-url-row-height);
 			}
 
 			& > .gst-badge {
@@ -343,9 +299,10 @@ html.${ROOT_CLASS} {
 				align-items: center !important;
 				justify-content: center !important;
 				flex: 0 0 auto !important;
-				width: var(--gst-menu-size, 22px) !important;
-				height: var(--gst-url-row-height, 20px) !important;
+				width: var(--gst-menu-size) !important;
+				height: var(--gst-url-row-height) !important;
 				margin: 0 !important;
+				margin-inline-start: var(--gst-menu-gap) !important;
 				padding: 0 !important;
 				visibility: visible !important;
 				pointer-events: auto !important;
@@ -355,13 +312,12 @@ html.${ROOT_CLASS} {
 					transition: opacity 0.15s ease;
 				}
 
-				& > div:has([role='button']),
-				& :is(div, span):has(> [role='button']) {
+				& .gst-menu-inner {
 					display: inline-flex !important;
 					align-items: center !important;
 					justify-content: center !important;
-					width: var(--gst-menu-size, 22px) !important;
-					height: var(--gst-url-row-height, 20px) !important;
+					width: var(--gst-menu-size) !important;
+					height: var(--gst-url-row-height) !important;
 					line-height: 1 !important;
 					margin: 0 !important;
 					padding: 0 !important;
@@ -371,8 +327,8 @@ html.${ROOT_CLASS} {
 					display: inline-flex !important;
 					align-items: center !important;
 					justify-content: center !important;
-					width: var(--gst-menu-size, 22px) !important;
-					height: var(--gst-menu-size, 22px) !important;
+					width: var(--gst-menu-size) !important;
+					height: var(--gst-menu-size) !important;
 					margin: 0 !important;
 					padding: 0 !important;
 
@@ -382,8 +338,8 @@ html.${ROOT_CLASS} {
 						display: inline-flex !important;
 						align-items: center !important;
 						justify-content: center !important;
-						width: var(--gst-menu-size, 22px) !important;
-						height: var(--gst-menu-size, 22px) !important;
+						width: var(--gst-menu-size) !important;
+						height: var(--gst-menu-size) !important;
 					}
 				}
 			}
@@ -393,30 +349,25 @@ html.${ROOT_CLASS} {
 			opacity: 1;
 		}
 
-		/* URL cards (including bare root domains without cite > span): hide site name. */
-		&[data-gst-kind='url'] > span.gst-url-row > a.gst-url-link > div:has(cite) > div:has(> div > div > cite) > div:has(> div > cite) > div:not(:has(> cite)) {
+		/* URL cards (including bare root domains): hide redundant site name. */
+		&[data-gst-kind='url'] > span.gst-url-row .gst-site-wrap {
 			display: none !important;
 		}
 
 		/* Forum/social metadata cards: let surfaced URL truncate while keeping
 		 * optional channel/context + engagement metadata visible on the same row. */
-		&[data-gst-kind='meta'] > span.gst-url-row > a.gst-url-link > div:has(cite) > div:has(> div > div > cite) > div:has(> div > cite) {
-			& > div:not(:has(> cite)) {
-				flex: 0 1 auto !important;
-				min-width: 0 !important;
-
-				& .gst-url-path {
-					color: var(--gst-muted) !important;
-				}
+		&[data-gst-kind='meta'] > span.gst-url-row {
+			& .gst-site-wrap .gst-url-path {
+				color: var(--gst-muted) !important;
 			}
 
-			& > .gst-site-extra {
+			& .gst-site-extra {
 				display: inline-flex !important;
 				align-items: center !important;
 				flex: 0 0 auto !important;
-				height: var(--gst-url-row-height, 20px) !important;
-				font-size: var(--gst-url-font-size, 13px) !important;
-				line-height: var(--gst-url-row-height, 20px) !important;
+				height: var(--gst-url-row-height) !important;
+				font-size: var(--gst-url-font-size) !important;
+				line-height: var(--gst-url-row-height) !important;
 				color: var(--gst-muted) !important;
 
 				& > span {
@@ -426,16 +377,9 @@ html.${ROOT_CLASS} {
 					overflow: hidden !important;
 					text-overflow: ellipsis !important;
 				}
-
-				&:has(~ div > cite:not(:empty))::after {
-					content: '·';
-					flex: 0 0 auto;
-					margin-inline: 5px;
-					color: var(--gst-muted);
-				}
 			}
 
-			& > div:has(> cite) {
+			& .gst-cite-wrap {
 				flex: 0 0 auto !important;
 			}
 		}
@@ -443,26 +387,17 @@ html.${ROOT_CLASS} {
 }
 `;
 
-	const FULL_CSS = `${BASE_CSS}\n${ENHANCED_CSS}`;
-
 	function injectStyles() {
 		const existing = document.getElementById(STYLE_ID);
 		if (existing) {
-			if (existing.textContent !== FULL_CSS) existing.textContent = FULL_CSS;
-			return;
-		}
-		if (typeof GM_addStyle === 'function') {
-			const el = GM_addStyle(FULL_CSS);
-			if (el && typeof el === 'object' && 'id' in el && !el.id) {
-				el.id = STYLE_ID;
-			}
+			if (existing.textContent !== CSS) existing.textContent = CSS;
 			return;
 		}
 		const parent = document.head || document.documentElement;
 		if (!parent) return;
 		const style = document.createElement('style');
 		style.id = STYLE_ID;
-		style.textContent = FULL_CSS;
+		style.textContent = CSS;
 		parent.appendChild(style);
 	}
 
@@ -552,11 +487,18 @@ html.${ROOT_CLASS} {
 	}
 
 	function setTabLabel(a, label) {
-		const textSpans = [...a.querySelectorAll('span')].filter((s) => s.children.length === 0);
-		if (textSpans.length > 0) {
-			textSpans[0].textContent = label;
-			for (let i = 1; i < textSpans.length; i += 1) {
-				textSpans[i].remove();
+		const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+		const textNodes = [];
+		let node;
+		while ((node = walker.nextNode())) {
+			if ((node.nodeValue || '').trim()) {
+				textNodes.push(node);
+			}
+		}
+		if (textNodes.length > 0) {
+			textNodes[0].nodeValue = label;
+			for (let i = 1; i < textNodes.length; i += 1) {
+				textNodes[i].nodeValue = '';
 			}
 		} else {
 			a.textContent = label;
@@ -565,9 +507,20 @@ html.${ROOT_CLASS} {
 
 	function createPinnedWebTab(templateItem, href, label) {
 		const clone = templateItem.cloneNode(true);
+		for (const el of [clone, ...clone.querySelectorAll('*')]) {
+			for (const attr of [
+				'id',
+				'jsaction',
+				'jsname',
+				'jscontroller',
+				'jsdata',
+				'data-hveid',
+				'data-ved'
+			]) {
+				if (el.hasAttribute(attr)) el.removeAttribute(attr);
+			}
+		}
 		clone.dataset.gstWebTab = '1';
-		clone.removeAttribute('data-hveid');
-		clone.removeAttribute('data-ved');
 
 		for (const icon of clone.querySelectorAll('svg, img')) {
 			icon.remove();
@@ -579,9 +532,6 @@ html.${ROOT_CLASS} {
 		a.setAttribute('href', href);
 		a.removeAttribute('aria-disabled');
 		a.removeAttribute('ping');
-		a.removeAttribute('data-hveid');
-		a.removeAttribute('data-ved');
-		a.removeAttribute('jsaction');
 
 		for (const el of clone.querySelectorAll('[aria-current], [selected]')) {
 			el.removeAttribute('aria-current');
@@ -795,35 +745,42 @@ html.${ROOT_CLASS} {
 		return extra;
 	}
 
-	function enhanceForumMetaRow(cite, targetUrl) {
-		const citeDiv = cite.parentElement;
-		const textCol = citeDiv?.parentElement;
-		if (!textCol) return;
+	function enhanceForumMetaRow(cite, textCol, siteDiv, targetUrl) {
+		if (!textCol || !siteDiv) return;
+		const siteSpan = siteDiv.querySelector(':scope > span');
+		if (!siteSpan) return;
 
-		const siteDiv = [...textCol.children].find((el) => el !== citeDiv && !el.querySelector('cite'));
-		const siteSpan = siteDiv?.querySelector(':scope > span');
-		if (!siteDiv || !siteSpan || !targetUrl) return;
+		const hasCiteText = Boolean((cite.textContent || '').trim());
+		let extraEl = textCol.querySelector(':scope > .gst-site-extra');
 
-		const originalSiteName = (siteSpan.textContent || '').trim();
-		const { host, pathText, normalizedPath } = formatHrefParts(targetUrl);
-		const extraContext = extractUniqueSiteExtra(originalSiteName, normalizedPath, host);
+		if (targetUrl) {
+			const originalSiteName = (siteSpan.textContent || '').trim();
+			const { host, pathText, normalizedPath } = formatHrefParts(targetUrl);
+			const extraContext = extractUniqueSiteExtra(originalSiteName, normalizedPath, host);
 
-		siteSpan.textContent = '';
-		siteSpan.appendChild(document.createTextNode(host));
-		if (pathText) {
-			const pathSpan = document.createElement('span');
-			pathSpan.className = 'gst-url-path';
-			pathSpan.textContent = pathText;
-			siteSpan.appendChild(pathSpan);
+			siteSpan.textContent = '';
+			siteSpan.appendChild(document.createTextNode(host));
+			if (pathText) {
+				const pathSpan = document.createElement('span');
+				pathSpan.className = 'gst-url-path';
+				pathSpan.textContent = pathText;
+				siteSpan.appendChild(pathSpan);
+			}
+
+			if (extraContext && !extraEl) {
+				extraEl = document.createElement('span');
+				extraEl.className = 'gst-site-extra';
+				const extraText = document.createElement('span');
+				extraText.textContent = extraContext;
+				extraEl.appendChild(extraText);
+				siteDiv.after(extraEl);
+			}
 		}
 
-		if (extraContext && !textCol.querySelector(':scope > .gst-site-extra')) {
-			const extraEl = document.createElement('span');
-			extraEl.className = 'gst-site-extra';
-			const extraText = document.createElement('span');
-			extraText.textContent = extraContext;
-			extraEl.appendChild(extraText);
-			siteDiv.after(extraEl);
+		const hasSiteText = Boolean((siteSpan.textContent || '').trim());
+		siteDiv.classList.toggle('gst-has-sep', hasSiteText && (Boolean(extraEl) || hasCiteText));
+		if (extraEl) {
+			extraEl.classList.toggle('gst-has-sep', hasCiteText);
 		}
 	}
 
@@ -863,6 +820,8 @@ html.${ROOT_CLASS} {
 	function applyHeaderTask(task) {
 		const { hdr, titleSpan, mainLink, urlDiv, cite, menuRow, menuWrap, badges } = task;
 
+		titleSpan.classList.add('gst-title-wrap');
+
 		const urlRow = document.createElement('span');
 		urlRow.className = 'gst-url-row';
 
@@ -877,15 +836,42 @@ html.${ROOT_CLASS} {
 		}
 
 		// Detach urlDiv into urlRow before mutating cite/site text so edits happen off-DOM.
+		urlDiv.classList.add('gst-url-box');
 		urlLink.appendChild(urlDiv);
 		urlRow.appendChild(urlLink);
+
+		// Stamp flat semantic classes so processed cards need zero :has() CSS rules.
+		const citeDiv =
+			cite.parentElement && cite.parentElement !== urlDiv && urlDiv.contains(cite.parentElement)
+				? cite.parentElement
+				: null;
+		const textCol =
+			citeDiv?.parentElement &&
+			citeDiv.parentElement !== urlDiv &&
+			urlDiv.contains(citeDiv.parentElement)
+				? citeDiv.parentElement
+				: null;
+		const innerRow =
+			textCol?.parentElement && urlDiv.contains(textCol.parentElement)
+				? textCol.parentElement
+				: null;
+		const faviconWrap = innerRow?.querySelector(':scope > span[aria-hidden="true"]') || null;
+		const siteDiv = textCol
+			? [...textCol.children].find((el) => el !== citeDiv && !el.querySelector('cite')) || null
+			: null;
+
+		if (innerRow) innerRow.classList.add('gst-url-inner');
+		if (faviconWrap) faviconWrap.classList.add('gst-favicon');
+		if (textCol) textCol.classList.add('gst-text-col');
+		if (citeDiv) citeDiv.classList.add('gst-cite-wrap');
+		if (siteDiv) siteDiv.classList.add('gst-site-wrap');
 
 		const targetUrl = resolveTargetUrl(mainLink.href);
 		if (isCiteUrl(cite, targetUrl)) {
 			simplifyUrlCite(cite);
 			hdr.dataset.gstKind = 'url';
 		} else {
-			enhanceForumMetaRow(cite, targetUrl);
+			enhanceForumMetaRow(cite, textCol, siteDiv, targetUrl);
 			hdr.dataset.gstKind = 'meta';
 		}
 
@@ -896,6 +882,14 @@ html.${ROOT_CLASS} {
 
 		if (menuWrap) {
 			menuWrap.classList.add('gst-menu');
+			const menuBtn = menuWrap.querySelector('[role="button"]');
+			if (menuBtn) {
+				let p = menuBtn.parentElement;
+				while (p && p !== menuWrap) {
+					p.classList.add('gst-menu-inner');
+					p = p.parentElement;
+				}
+			}
 			urlRow.appendChild(menuWrap);
 		}
 
@@ -1000,9 +994,29 @@ html.${ROOT_CLASS} {
 		observer.observe(target, { childList: true, subtree: true });
 	}
 
+	let bootObserver = null;
+	function ensureHeadStyles() {
+		if (document.documentElement) {
+			document.documentElement.classList.add(ROOT_CLASS);
+			injectStyles();
+			return true;
+		}
+		if (!bootObserver) {
+			bootObserver = new MutationObserver(() => {
+				if (document.documentElement) {
+					bootObserver.disconnect();
+					bootObserver = null;
+					document.documentElement.classList.add(ROOT_CLASS);
+					injectStyles();
+				}
+			});
+			bootObserver.observe(document, { childList: true });
+		}
+		return false;
+	}
+
 	function run() {
-		document.documentElement.classList.add(ROOT_CLASS);
-		injectStyles();
+		ensureHeadStyles();
 		sync(SYNC_ALL);
 		startObserver();
 	}
@@ -1015,10 +1029,7 @@ html.${ROOT_CLASS} {
 	window.__gstRun = run;
 
 	// Inject CSS immediately at document-start for zero FOUC.
-	if (document.documentElement) {
-		document.documentElement.classList.add(ROOT_CLASS);
-		injectStyles();
-	}
+	ensureHeadStyles();
 
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', run, { once: true });

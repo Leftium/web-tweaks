@@ -99,6 +99,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+          short_sha="${SOURCE_SHA:0:7}"
+          source_subject="$(git log -1 --pretty=%s "${SOURCE_SHA}" 2>/dev/null || true)"
+          commit_url="https://github.com/${GITHUB_REPOSITORY}/commit/${SOURCE_SHA}"
+
           if git ls-remote --exit-code --heads origin dist >/dev/null 2>&1; then
             git fetch origin dist
             git checkout -B dist FETCH_HEAD
@@ -116,6 +120,11 @@ jobs:
             exit 0
           fi
 
-          short_sha="${SOURCE_SHA:0:7}"
-          git commit -m "chore(dist): publish userscripts from ${short_sha}"
+          if [ -n "${source_subject}" ]; then
+            commit_msg="${source_subject} ([${short_sha}](${commit_url}))"
+          else
+            commit_msg="Publish userscripts ([${short_sha}](${commit_url}))"
+          fi
+
+          git commit -m "${commit_msg}"
           git push origin HEAD:dist

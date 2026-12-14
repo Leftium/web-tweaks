@@ -8,7 +8,9 @@ export default {
 	description:
 		'Kagi-inspired Google Search result redesign: title above URL, simplified single-row URLs, unbadged 16px favicons, pinned Web tab after All, and inline three-dot menu.',
 	license: 'MIT',
-	include: '/^https:\\/\\/(?:www\\.)?google\\.[^/]+\\/search\\?.*/',
+	homepageURL: 'https://web-tweaks.leftium.com/',
+	supportURL: 'https://github.com/Leftium/web-tweaks/issues',
+	include: ['https://www.google.*/search?*', 'https://google.*/search?*'],
 	noframes: true,
 	'run-at': 'document-start',
 	grant: 'none'

@@ -8,6 +8,10 @@ const PAIRS = [
 	{
 		cssPath: path.join(rootDir, 'userstyles/google-search-tweaks/google-search-tweaks.user.css'),
 		jsPath: path.join(rootDir, 'userscripts/google-search-tweaks/google-search-tweaks.user.js')
+	},
+	{
+		cssPath: path.join(rootDir, 'userstyles/google-tools-sidebar/google-tools-sidebar.user.css'),
+		jsPath: path.join(rootDir, 'userscripts/google-tools-sidebar/google-tools-sidebar.user.js')
 	}
 ];
 

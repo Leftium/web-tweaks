@@ -9,8 +9,17 @@ export interface UserscriptListing {
 	description: string;
 	sites: string[];
 	installUrl: string;
+	greasyforkUrl?: string;
 	sourceUrl: string;
 }
+
+const GREASYFORK_URLS: Record<string, string> = {
+	'google-search-result-tweaks':
+		'https://greasyfork.org/en/scripts/610919-google-search-result-tweaks',
+	'google-search-tools-sidebar':
+		'https://greasyfork.org/en/scripts/610920-google-search-tools-sidebar',
+	'youtube-full-window': 'https://greasyfork.org/en/scripts/610921-youtube-full-window'
+};
 
 function summarizeSitePatterns(patterns: string[]): string[] {
 	const sites = new Set<string>();
@@ -39,6 +48,7 @@ export const load: PageServerLoad = async () => {
 		description: meta.description,
 		sites: summarizeSitePatterns([...toArray(meta.match), ...toArray(meta.include)]),
 		installUrl: `/userscripts/${slug}.user.js`,
+		greasyforkUrl: GREASYFORK_URLS[slug],
 		sourceUrl: `https://github.com/${DEFAULT_REPO}/tree/main/userscripts/${slug}`
 	}));
 

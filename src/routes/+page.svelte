@@ -45,6 +45,16 @@
 
 					<div class="actions">
 						<a class="btn primary" href={script.installUrl} rel="external">Install userscript</a>
+						{#if script.greasyforkUrl}
+							<a
+								class="btn secondary"
+								href={script.greasyforkUrl}
+								target="_blank"
+								rel="external noopener noreferrer"
+							>
+								GreasyFork
+							</a>
+						{/if}
 						<a
 							class="btn secondary"
 							href={script.sourceUrl}

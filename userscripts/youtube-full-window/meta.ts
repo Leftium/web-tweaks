@@ -4,7 +4,7 @@ export default {
 	name: 'YouTube Full Window',
 	namespace: 'Leftium.com',
 	author: 'Leftium',
-	version: '0.1.0',
+	version: '0.1.1',
 	description:
 		'Resizes YouTube videos to full window size, hides redundant theater button, and adds a left-docked, dark-themed, resizable, zero-jump Transcript/Chapters side panel.',
 	license: 'MIT',

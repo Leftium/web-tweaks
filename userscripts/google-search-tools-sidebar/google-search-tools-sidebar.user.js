@@ -3,7 +3,7 @@
 // @namespace    Leftium.com
 // @author       Leftium
 // @version      0.1.0
-// @description  Moves Google Search Tools filters into a compact left sidebar on desktop with zero layout jump, Past 3/6 months presets, concise labels, active custom range display, and click-to-reset filters.
+// @description  Moves Google Search Tools filters into a compact left sidebar on desktop with zero layout jump, Past 3/6 months and Pre-AI presets, concise labels, active custom range display, and click-to-reset filters.
 // @license      MIT
 // @include      /^https:\/\/(?:www\.)?google\.[^/]+\/search\?.*/
 // @noframes
@@ -49,6 +49,20 @@
 		{ code: 'm3', label: 'Past 3 months' },
 		{ code: 'm6', label: 'Past 6 months' }
 	];
+	const PRE_AI_PRESET = {
+		default: {
+			code: 'pre-ai-2023',
+			cdMax: '12/31/2022',
+			label: 'Pre-AI (<2023)',
+			title: 'Results up to Dec 31, 2022'
+		},
+		images: {
+			code: 'pre-ai-2022',
+			cdMax: '12/31/2021',
+			label: 'Pre-AI (<2022)',
+			title: 'Results up to Dec 31, 2021'
+		}
+	};
 	const LICENSE_LABELS = {
 		default: 'Any license',
 		cl: 'Creative Commons',
@@ -70,6 +84,7 @@
 		'il',
 		'sur'
 	];
+	const STRIP_GOOGLE_ATTRS = ['jsaction', 'jsname', 'jscontroller', 'jsdata', 'data-ved', 'id'];
 	const COMPACT_NUMBER_FORMAT = new Intl.NumberFormat('en-US', {
 		notation: 'compact',
 		maximumFractionDigits: 1
@@ -733,12 +748,35 @@
 	}
 
 	/**
-	 * Build a `/search?...` URL with `qdr:<code>` substituted into a template link's `tbs`.
+	 * Return the Pre-AI custom range preset for the current search mode
+	 * (`<2022` on Images to avoid mid-2022 AI image generators; `<2023` elsewhere).
+	 * @param {ReturnType<typeof getPageState>} state
+	 */
+	function getPreAiPreset(state) {
+		return state.isImages ? PRE_AI_PRESET.images : PRE_AI_PRESET.default;
+	}
+
+	/**
+	 * Check whether the active `tbs` filter matches the current mode's Pre-AI cutoff.
+	 * @param {ReturnType<typeof getPageState>} state
+	 */
+	function isPreAiActive(state) {
+		const preset = getPreAiPreset(state);
+		return (
+			state.tbs.get('cdr') === '1' &&
+			!state.tbs.get('cd_min') &&
+			state.tbs.get('cd_max') === preset.cdMax
+		);
+	}
+
+	/**
+	 * Build a `/search?...` URL with time tokens (`qdr:...` or `cdr:1,cd_max:...`)
+	 * substituted into a template link's `tbs`. Pass `[]` to clear any active time filter.
 	 * Preserves all other active filter params (Verbatim, language, Images/Videos params, udm, etc.).
 	 * @param {string} templateHref
-	 * @param {string} qdrCode
+	 * @param {string[]} timeTokens
 	 */
-	function buildQdrHref(templateHref, qdrCode) {
+	function buildTimeHref(templateHref, timeTokens) {
 		try {
 			const url = new URL(templateHref, window.location.origin);
 			const tbsRaw = url.searchParams.get('tbs') || '';
@@ -746,11 +784,16 @@
 				.split(',')
 				.map((p) => p.trim())
 				.filter((p) => p && !p.startsWith('qdr:') && !p.startsWith('cdr:') && !p.startsWith('cd_'));
-			parts.push('qdr:' + qdrCode);
+			parts.push(...timeTokens);
 			url.searchParams.delete('tbs');
 			url.searchParams.delete('ved');
-			const tbsEncoded = parts.map((p) => encodeURIComponent(p).replace(/%3A/gi, ':')).join(',');
 			const baseSearch = url.searchParams.toString();
+			if (parts.length === 0) {
+				return baseSearch ? `${url.pathname}?${baseSearch}` : url.pathname;
+			}
+			const tbsEncoded = parts
+				.map((p) => encodeURIComponent(p).replace(/%3A/gi, ':').replace(/%2F/gi, '/'))
+				.join(',');
 			return `${url.pathname}?${baseSearch ? baseSearch + '&' : ''}tbs=${tbsEncoded}`;
 		} catch {
 			return '';
@@ -788,11 +831,10 @@
 	 * @param {Element} root
 	 */
 	function stripGoogleAttrs(root) {
-		const attrs = ['jsaction', 'jsname', 'jscontroller', 'jsdata', 'data-ved', 'id'];
 		const stack = [root];
 		while (stack.length > 0) {
 			const el = stack.pop();
-			for (const attr of attrs) {
+			for (const attr of STRIP_GOOGLE_ATTRS) {
 				if (el.hasAttribute(attr)) el.removeAttribute(attr);
 			}
 			for (let i = 0; i < el.children.length; i += 1) {
@@ -802,9 +844,9 @@
 	}
 
 	/**
-	 * Inject `Past 3 months` (`qdr:m3`) and `Past 6 months` (`qdr:m6`) in chronological
-	 * order between `Past month` and `Past year`, avoiding duplicates when Google
-	 * natively renders an active `qdr:m3` or `qdr:m6` item.
+	 * Inject `Past 3 months` (`qdr:m3`), `Past 6 months` (`qdr:m6`), and the mode-aware
+	 * `Pre-AI` cutoff (`cdr:1,cd_max:...`) in chronological order, avoiding duplicates
+	 * when Google natively renders an active `qdr:m3` or `qdr:m6` item.
 	 * @param {Element} timeGroup
 	 * @param {ReturnType<typeof getPageState>} state
 	 */
@@ -820,6 +862,7 @@
 		const activeQdr = state.tbs.get('qdr') || '';
 		let pastMonthLi = null;
 		let pastYearLi = null;
+		let customRangeLi = null;
 		let activeLi = null;
 		let templateLi = null;
 		let templateHref = '';
@@ -830,6 +873,10 @@
 			const injected = li.getAttribute('data-gsb-preset');
 			if (injected) {
 				existingByCode.set(injected, li);
+				continue;
+			}
+			if (!customRangeLi && li.querySelector(':scope > [role="button"]:not([aria-controls])')) {
+				customRangeLi = li;
 				continue;
 			}
 			const a = li.querySelector('a[href]');
@@ -854,11 +901,44 @@
 
 		if (!templateLi || !templateHref) return;
 
-		// When `qdr:m` is active, Google's "Past month" item is `activeLi` (href="#").
+		// When `qdr:m` or `qdr:y` is active, Google renders that item as `activeLi` (`href="#"`).
 		if (!pastMonthLi && activeQdr === 'm' && activeLi && activeLi !== items[0]) {
 			pastMonthLi = activeLi;
 		}
+		if (!pastYearLi && activeQdr === 'y' && activeLi && activeLi !== items[0]) {
+			pastYearLi = activeLi;
+		}
 		if (!pastMonthLi && !pastYearLi) return;
+
+		/**
+		 * Clone `templateLi` into a clean synthetic preset link.
+		 * @param {{ code: string, label: string, href: string, isActive: boolean, title?: string }} opts
+		 */
+		const createPresetItem = ({ code, label, href, isActive, title }) => {
+			const clone = /** @type {HTMLElement} */ (templateLi.cloneNode(true));
+			stripGoogleAttrs(clone);
+			clone.setAttribute('data-gsb-preset', code);
+
+			const link = clone.querySelector('a');
+			if (!link) return null;
+			link.setAttribute('href', href);
+			if (isActive) {
+				link.setAttribute('aria-current', 'page');
+			} else {
+				link.removeAttribute('aria-current');
+			}
+			link.removeAttribute('data-gsb-reset-href');
+			link.removeAttribute('data-gsb-direct-nav');
+			link.removeAttribute('data-gsb-pending');
+			link.removeAttribute('data-gsb-demoted');
+			if (title) {
+				link.setAttribute('title', title);
+			} else {
+				link.removeAttribute('title');
+			}
+			setLinkLabel(link, label);
+			return clone;
+		};
 
 		let cursor = pastMonthLi;
 		for (const preset of EXTRA_TIME_PRESETS) {
@@ -882,24 +962,16 @@
 				continue;
 			}
 
-			const presetHref = buildQdrHref(templateHref, preset.code);
+			const presetHref = buildTimeHref(templateHref, ['qdr:' + preset.code]);
 			if (!presetHref) continue;
 
-			const clone = /** @type {HTMLElement} */ (templateLi.cloneNode(true));
-			stripGoogleAttrs(clone);
-			clone.setAttribute('data-gsb-preset', preset.code);
-
-			const link = clone.querySelector('a');
-			if (!link) continue;
-			link.setAttribute('href', presetHref);
-			if (activeQdr === preset.code) {
-				link.setAttribute('aria-current', 'page');
-			} else {
-				link.removeAttribute('aria-current');
-			}
-			link.removeAttribute('data-gsb-reset-href');
-			link.removeAttribute('title');
-			setLinkLabel(link, preset.label);
+			const clone = createPresetItem({
+				code: preset.code,
+				label: preset.label,
+				href: presetHref,
+				isActive: activeQdr === preset.code
+			});
+			if (!clone) continue;
 
 			if (cursor && cursor.parentElement === innerList) {
 				cursor.after(clone);
@@ -907,6 +979,54 @@
 			} else if (pastYearLi && pastYearLi.parentElement === innerList) {
 				innerList.insertBefore(clone, pastYearLi);
 				cursor = clone;
+			}
+		}
+
+		// Inject the mode-aware Pre-AI custom range cutoff after `Past year`.
+		const preAi = getPreAiPreset(state);
+		const preAiActive = isPreAiActive(state);
+		if (!existingByCode.get(preAi.code)) {
+			const preAiHref = buildTimeHref(templateHref, ['cdr:1', 'cd_max:' + preAi.cdMax]);
+			if (preAiHref) {
+				const clone = createPresetItem({
+					code: preAi.code,
+					label: preAi.label,
+					href: preAiHref,
+					isActive: preAiActive,
+					title: preAi.title
+				});
+				if (clone) {
+					if (pastYearLi && pastYearLi.parentElement === innerList) {
+						pastYearLi.after(clone);
+					} else if (customRangeLi && customRangeLi.parentElement === innerList) {
+						innerList.insertBefore(clone, customRangeLi);
+					} else if (cursor && cursor.parentElement === innerList) {
+						cursor.after(clone);
+					} else {
+						innerList.append(clone);
+					}
+				}
+			}
+		}
+
+		// On modes without a native Custom Range or synthetic `qdr` option (e.g. Images),
+		// Google can leave `Any time` marked active (`href="#"`) even when a time filter
+		// is active; restore its reset URL so `Any time` and toggle-off work reliably.
+		if (state.tbs.get('cdr') === '1' || activeQdr) {
+			const defaultLink = items[0].querySelector('a');
+			const rawDefaultHref = defaultLink ? defaultLink.getAttribute('href') || '' : '';
+			if (
+				defaultLink &&
+				(defaultLink.getAttribute('aria-current') === 'page' ||
+					!rawDefaultHref ||
+					rawDefaultHref === '#')
+			) {
+				const clearTimeHref = buildTimeHref(templateHref, []);
+				if (clearTimeHref) {
+					defaultLink.removeAttribute('aria-current');
+					defaultLink.setAttribute('href', clearTimeHref);
+					defaultLink.setAttribute('data-gsb-direct-nav', '1');
+				}
 			}
 		}
 	}
@@ -925,6 +1045,11 @@
 		);
 		if (!customBtn) return;
 
+		const isCustomActive = state.tbs.get('cdr') === '1' && !isPreAiActive(state);
+		if (!isCustomActive && !customBtn.hasAttribute('data-gsb-custom-active')) {
+			return;
+		}
+
 		// Locate the label <span> outside <g-dialog> so we never disturb the modal.
 		const labelSpans = Array.from(customBtn.querySelectorAll('span')).filter(
 			(span) => !span.closest('g-dialog') && span.textContent?.trim()
@@ -932,7 +1057,7 @@
 		const labelSpan =
 			labelSpans.find((span) => span.children.length === 0) || labelSpans[0] || null;
 
-		if (state.tbs.get('cdr') !== '1') {
+		if (!isCustomActive) {
 			customBtn.removeAttribute('data-gsb-custom-active');
 			const origLabel = labelSpan?.getAttribute('data-gsb-orig-label');
 			if (labelSpan && origLabel && labelSpan.textContent !== origLabel) {
@@ -962,8 +1087,13 @@
 			}
 		}
 
-		customBtn.setAttribute('data-gsb-custom-active', '1');
-		customBtn.setAttribute('title', `Custom range: ${rangeText} (click to edit)`);
+		if (customBtn.getAttribute('data-gsb-custom-active') !== '1') {
+			customBtn.setAttribute('data-gsb-custom-active', '1');
+		}
+		const customTitle = `Custom range: ${rangeText} (click to edit)`;
+		if (customBtn.getAttribute('title') !== customTitle) {
+			customBtn.setAttribute('title', customTitle);
+		}
 	}
 
 	/**
@@ -1126,7 +1256,9 @@
 					}
 					const isSelected = Boolean(activeIsc && swatchIsc === activeIsc);
 					if (isSelected) {
-						swatch.setAttribute('data-gsb-swatch-active', '1');
+						if (swatch.getAttribute('data-gsb-swatch-active') !== '1') {
+							swatch.setAttribute('data-gsb-swatch-active', '1');
+						}
 						if (hasResetHref && swatch.getAttribute('data-gsb-reset-href') !== rawDefaultHref) {
 							swatch.setAttribute('href', rawDefaultHref);
 							swatch.setAttribute('data-gsb-reset-href', rawDefaultHref);
@@ -1228,7 +1360,9 @@
 				// Immediate pending feedback so filter selection feels crisp with zero flicker.
 				document.documentElement.classList.add(NAVIGATING_CLASS);
 				const groupList = link.closest('[role="list"]');
-				const isInnerFilterList = Boolean(groupList && !groupList.querySelector('[role="list"]'));
+				const isInnerFilterList = Boolean(
+					groupList && groupList.getAttribute('data-gsb-outer-list') !== '1'
+				);
 				const isSwatch = link.hasAttribute('data-gsb-isc');
 				const resetHref = link.getAttribute('data-gsb-reset-href');
 				if (isInnerFilterList && groupList) {
@@ -1277,12 +1411,13 @@
 					link.setAttribute('data-gsb-pending', '1');
 				}
 
-				// For active-filter toggle-off links, navigate directly so Google's legacy
-				// `href="#"` jsaction cannot swallow the click.
-				if (resetHref) {
+				// For active-filter toggle-off or restored default links, navigate directly
+				// so Google's legacy `href="#"` jsaction cannot swallow the click.
+				const directHref = resetHref || (link.hasAttribute('data-gsb-direct-nav') ? href : '');
+				if (directHref) {
 					event.preventDefault();
 					event.stopPropagation();
-					window.location.assign(resetHref);
+					window.location.assign(directHref);
 				}
 			},
 			true
@@ -1310,7 +1445,9 @@
 		const hdtb = document.getElementById('hdtb');
 		if (!hdtb) return false;
 
-		const outerList = hdtb.querySelector('[role="list"]:has([role="list"])');
+		const outerList =
+			hdtb.querySelector('[data-gsb-outer-list="1"]') ||
+			hdtb.querySelector('[role="list"]:has([role="list"])');
 		const hasFilterLinks = Boolean(
 			outerList &&
 			outerList.querySelector('[role="list"] a[href*="tbs="], [role="list"] a[href*="lr="]')

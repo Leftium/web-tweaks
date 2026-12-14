@@ -5,6 +5,8 @@
 // @version      0.1.0
 // @description  Resizes YouTube videos to full window size, hides redundant theater button, and adds a left-docked, dark-themed, resizable, zero-jump Transcript/Chapters side panel.
 // @license      MIT
+// @homepageURL  https://web-tweaks.leftium.com/
+// @supportURL   https://github.com/Leftium/web-tweaks/issues
 // @match        https://www.youtube.com/*
 // @exclude      https://www.youtube.com/embed/*
 // @noframes

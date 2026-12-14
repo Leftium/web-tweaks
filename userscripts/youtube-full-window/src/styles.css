@@ -1,0 +1,871 @@
+:root {
+	--ytfw-panel-width: 400px;
+	--ytfw-side-width: 0px;
+}
+
+html.ytfw-curtain:not(.ytfw-fullscreen)::before {
+	content: '';
+	position: fixed;
+	inset: 0;
+	background: #000;
+	z-index: 2147483647;
+	pointer-events: none;
+}
+
+.ytfw-transcript-btn {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	vertical-align: top !important;
+	color: #fff !important;
+
+	&[aria-pressed='true'] svg {
+		fill: #3ea6ff !important;
+	}
+}
+
+.ytfw-collapse-icon {
+	display: none !important;
+}
+
+#ytfw-resizer {
+	display: none;
+	position: absolute;
+	top: 0;
+	left: var(--ytfw-panel-width);
+	width: 8px;
+	height: 100vh;
+	cursor: ew-resize;
+	z-index: 2060;
+	background: transparent;
+	touch-action: none;
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 -1px;
+		width: 3px;
+		background: transparent;
+		pointer-events: none;
+		transition: background 0.15s;
+	}
+
+	&:hover::before,
+	&.dragging::before {
+		background: rgba(62, 166, 255, 0.85);
+	}
+}
+
+/* ======================== WINDOW PLAYER MODE ======================== */
+html.ytfw-active:not(.ytfw-fullscreen) {
+	background: var(--yt-spec-base-background, #fff) linear-gradient(#000, #000) no-repeat 0 0 / 100%
+		100vh !important;
+	overflow-x: clip !important;
+
+	&,
+	& body {
+		scrollbar-width: none !important;
+	}
+
+	&::-webkit-scrollbar,
+	& body::-webkit-scrollbar {
+		display: none !important;
+		width: 0 !important;
+		height: 0 !important;
+	}
+
+	&.ytfw-scroll-lock,
+	&.ytfw-scroll-lock body {
+		overflow-y: hidden !important;
+	}
+
+	/* Hide SSR top-menu & non-player watch skeletons */
+	& #masthead-skeleton,
+	& #watch-page-skeleton:not(:has(#player, #movie_player)),
+	& #watch-page-skeleton > :not(#player):not(:has(#movie_player)) {
+		display: none !important;
+	}
+
+	/* Keep watch-page ancestors static so player & docked panel anchor to (0, 0) */
+	&
+		:is(
+			ytd-app,
+			#content.ytd-app,
+			#page-manager.ytd-app,
+			#watch-page-skeleton,
+			ytd-watch-flexy,
+			ytd-watch-grid,
+			:is(ytd-watch-flexy, ytd-watch-grid) :is(#columns, #primary, #primary-inner)
+		) {
+		position: static !important;
+	}
+
+	& #page-manager.ytd-app {
+		margin-top: 0 !important;
+		padding-top: var(--ytd-masthead-height, var(--ytd-toolbar-height, 56px)) !important;
+	}
+
+	/* Collapse outer Polymer player wrappers around #player-container */
+	&
+		:is(ytd-watch-flexy, ytd-watch-grid)
+		:is(
+			#full-bleed-container,
+			#player-full-bleed-container,
+			#player-wide-container,
+			#player-theater-container,
+			#player,
+			#player-container-outer,
+			#player-container-inner
+		):has(#movie_player) {
+		position: static !important;
+		width: auto !important;
+		max-width: none !important;
+		height: 0 !important;
+		min-height: 0 !important;
+		max-height: 0 !important;
+		padding: 0 !important;
+		margin: 0 !important;
+		overflow: visible !important;
+		transition: none !important;
+	}
+
+	/* Full-window player layout (skipped when Enhancer for YouTube mini/pinned player is active) */
+	& body:not(.efyt-mini-player):not(.enhancer-for-youtube-pinned-player) {
+		position: static !important;
+		margin-top: 0 !important;
+		padding-top: 100vh !important;
+		background: transparent none !important;
+
+		/* Pin SSR #player.skeleton + Polymer #player-container */
+		& #player.skeleton,
+		& #player:has(> #player-wrap #movie_player),
+		& :is(ytd-watch-flexy, ytd-watch-grid) #player-container:has(#movie_player) {
+			position: absolute !important;
+			inset: 0 auto auto var(--ytfw-side-width) !important;
+			width: calc(100% - var(--ytfw-side-width)) !important;
+			min-width: 0 !important;
+			max-width: calc(100% - var(--ytfw-side-width)) !important;
+			height: 100vh !important;
+			min-height: 100vh !important;
+			max-height: 100vh !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			border-radius: 0 !important;
+			background-color: #000 !important;
+			transition: none !important;
+			z-index: 10 !important;
+		}
+
+		/* Fill player container immediately (SSR skeleton + Polymer) */
+		&
+			:is(#player.skeleton, #player:has(> #player-wrap #movie_player))
+			:is(#player-wrap, #player-api) {
+			position: static !important;
+		}
+
+		&
+			:is(#player.skeleton, #player:has(> #player-wrap #movie_player))
+			:is(#player-wrap, #player-api),
+		&
+			:is(ytd-watch-flexy, ytd-watch-grid)
+			:is(ytd-player#ytd-player, #container.ytd-player):has(#movie_player),
+		& #movie_player {
+			display: block !important;
+			width: 100% !important;
+			min-width: 0 !important;
+			max-width: 100% !important;
+			height: 100% !important;
+			min-height: 100% !important;
+			max-height: 100% !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			top: 0 !important;
+			left: 0 !important;
+			border-radius: 0 !important;
+			transition: none !important;
+		}
+	}
+
+	& #movie_player {
+		background-color: #000 !important;
+
+		& .ytp-size-button {
+			display: none !important;
+		}
+
+		& .html5-video-container,
+		& video.html5-main-video {
+			top: 0 !important;
+			left: 0 !important;
+			width: 100% !important;
+			height: 100% !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			transition: none !important;
+		}
+
+		& video.html5-main-video {
+			max-width: 100% !important;
+			max-height: 100% !important;
+			object-fit: contain !important;
+		}
+
+		& .ytp-chrome-bottom {
+			width: calc(100% - 24px) !important;
+			max-width: calc(100% - 24px) !important;
+			left: 12px !important;
+		}
+	}
+
+	& .ytp-cued-thumbnail-overlay {
+		z-index: 10;
+	}
+
+	& .ytp-cued-thumbnail-overlay-image {
+		background-size: contain !important;
+	}
+
+	& .html5-video-player :is(.ad-container-single-media-element-annotations, .ytp-upnext),
+	& button.ytp-button.ytp-cards-button {
+		top: 0;
+	}
+
+	& #error-screen {
+		z-index: 11;
+	}
+
+	/* Masthead & Guide */
+	& #skip-navigation.ytd-masthead {
+		top: -150vh;
+	}
+
+	&.ytfw-viewing-video #masthead-container {
+		position: absolute !important;
+		top: 100vh !important;
+		left: 0 !important;
+		right: 0 !important;
+		z-index: 0 !important;
+		transition: none !important;
+	}
+
+	&.ytfw-viewing-video tp-yt-app-drawer#guide {
+		top: 100vh !important;
+	}
+
+	/* ============== LEFT-DOCKED TRANSCRIPT & CHAPTERS PANEL ============== */
+	&.ytfw-docked {
+		& #ytfw-resizer {
+			display: block;
+		}
+
+		& .ytfw-untrap,
+		& :is(ytd-watch-flexy, ytd-watch-grid) :is(#below, #secondary, #secondary-inner, #panels) {
+			position: static !important;
+			transform: none !important;
+			filter: none !important;
+			perspective: none !important;
+			contain: none !important;
+			container-type: normal !important;
+			will-change: auto !important;
+			overflow: visible !important;
+			content-visibility: visible !important;
+			z-index: auto !important;
+		}
+
+		& .ytfw-panel {
+			position: absolute !important;
+			inset: 0 auto auto 0 !important;
+			width: var(--ytfw-panel-width) !important;
+			min-width: var(--ytfw-panel-width) !important;
+			max-width: var(--ytfw-panel-width) !important;
+			height: 100vh !important;
+			max-height: 100vh !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			display: flex !important;
+			flex-direction: column !important;
+			border-radius: 0 !important;
+			border: none !important;
+			border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+			z-index: 2050 !important;
+			box-sizing: border-box !important;
+			opacity: 1 !important;
+			visibility: visible !important;
+			pointer-events: auto !important;
+			content-visibility: visible !important;
+			contain: strict !important;
+			transition: none !important;
+			color-scheme: dark !important;
+			scrollbar-color: #484848 #181818;
+			scrollbar-width: thin;
+			background: #181818 !important;
+			color: #f1f1f1 !important;
+
+			/* Scoped true YouTube Dark Mode tokens */
+			--yt-spec-base-background: #181818;
+			--yt-spec-raised-background: #212121;
+			--yt-spec-menu-background: #282828;
+			--yt-spec-inverted-background: #f1f1f1;
+			--yt-spec-additive-background: rgba(255, 255, 255, 0.1);
+			--yt-spec-outline: rgba(255, 255, 255, 0.15);
+			--yt-spec-10-percent-layer: rgba(255, 255, 255, 0.1);
+			--yt-spec-text-primary: #f1f1f1;
+			--yt-spec-text-primary-inverse: #0f0f0f;
+			--yt-spec-text-secondary: #aaaaaa;
+			--yt-spec-text-disabled: #717171;
+			--yt-spec-call-to-action: #3ea6ff;
+			--yt-spec-call-to-action-inverse: #065fd4;
+			--yt-spec-suggested-action: #263850;
+			--yt-spec-suggested-action-hover: #2c4361;
+			--yt-spec-icon-active-other: #f1f1f1;
+			--yt-spec-icon-inactive: #aaaaaa;
+			--yt-spec-icon-disabled: #606060;
+			--yt-spec-badge-chip-background: rgba(255, 255, 255, 0.1);
+			--yt-spec-button-chip-background-hover: rgba(255, 255, 255, 0.2);
+			--yt-spec-touch-response: #ffffff;
+			--yt-spec-touch-response-inverse: #000000;
+			--ytd-searchbox-background: #2f2f2f;
+			--ytd-searchbox-text-color: #f1f1f1;
+			--ytd-searchbox-legacy-border-color: rgba(255, 255, 255, 0.12);
+			--primary-text-color: #f1f1f1;
+			--secondary-text-color: #aaaaaa;
+
+			&
+				:where(
+					#content,
+					#body,
+					#scroll-container,
+					#contents,
+					ytd-item-section-renderer,
+					yt-item-section-renderer
+				) {
+				scrollbar-width: thin;
+			}
+
+			& > #header,
+			& > #subheader,
+			& > #content,
+			& > #footer {
+				width: 100% !important;
+				max-width: 100% !important;
+				box-sizing: border-box !important;
+				margin-inline: 0 !important;
+			}
+
+			/* Transcript/chapters on top; tab bar + collapse button on a single compact bottom row */
+			& > #content {
+				order: 1 !important;
+			}
+
+			& > #footer {
+				order: 2 !important;
+			}
+
+			& > #subheader {
+				order: 3 !important;
+			}
+
+			& > #header {
+				order: 4 !important;
+				flex: 0 0 auto !important;
+				position: relative !important;
+				z-index: 20 !important;
+				padding: 6px 8px 6px 12px !important;
+				min-height: 44px !important;
+				background: #212121 none !important;
+				border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+				border-bottom: none !important;
+			}
+
+			& > #header,
+			&
+				> #header
+				:is(
+					ytd-engagement-panel-title-header-renderer,
+					panel-header-view-model,
+					yt-panel-header-view-model
+				) {
+				display: flex !important;
+				flex-direction: row !important;
+				align-items: center !important;
+				justify-content: flex-end !important;
+				flex-wrap: nowrap !important;
+				gap: 4px !important;
+				width: 100% !important;
+				box-sizing: border-box !important;
+			}
+
+			&
+				> #header
+				:is(
+					ytd-engagement-panel-title-header-renderer,
+					panel-header-view-model,
+					yt-panel-header-view-model
+				) {
+				padding: 0 !important;
+				min-height: 0 !important;
+				background: transparent !important;
+			}
+
+			/* Hide redundant "In this video" / panel title heading */
+			& .ytfw-hidden-title {
+				display: none !important;
+			}
+
+			/* Tabs on the left, menu/collapse actions on the right of the bottom row */
+			& .ytfw-bottom-tabs {
+				order: 1 !important;
+				flex: 1 1 auto !important;
+				min-width: 0 !important;
+				width: auto !important;
+				padding: 0 !important;
+				margin: 0 !important;
+				border: none !important;
+				background: transparent !important;
+			}
+
+			& .ytfw-bottom-actions {
+				order: 2 !important;
+				flex: 0 0 auto !important;
+				width: auto !important;
+				padding: 0 !important;
+				margin: 0 !important;
+				min-height: 0 !important;
+				background: transparent !important;
+			}
+
+			&
+				> #header
+				:is(chip-bar-view-model, yt-chip-cloud-renderer, #chips-wrapper, [class*='ChipBar' i]) {
+				padding-block: 0 !important;
+				margin-block: 0 !important;
+				background: transparent !important;
+			}
+
+			/* Move transcript search input to bottom (above tab bar) as one unified full-width bottom bar */
+			&.ytfw-has-search > #content {
+				padding-inline: 0 !important;
+				padding-bottom: 0 !important;
+			}
+
+			& .ytfw-search-host {
+				display: flex !important;
+				flex-direction: column-reverse !important;
+				padding: 0 !important;
+				margin: 0 !important;
+
+				& > :not(.ytfw-search-row) {
+					padding-bottom: 8px !important;
+				}
+			}
+
+			& .ytfw-search-row {
+				flex: 0 0 auto !important;
+				position: relative !important;
+				z-index: 15 !important;
+				width: 100% !important;
+				max-width: 100% !important;
+				box-sizing: border-box !important;
+				margin: 0 !important;
+				padding: 8px 12px 4px !important;
+				background: #212121 none !important;
+				border: none !important;
+				border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+				border-radius: 0 !important;
+				box-shadow: none !important;
+
+				& > :not(.ytfw-search-pill):not(button) {
+					margin-inline: 0 !important;
+					border: none !important;
+					box-shadow: none !important;
+					background: transparent !important;
+				}
+			}
+
+			&.ytfw-has-search > #header {
+				border-top: none !important;
+				padding-top: 4px !important;
+			}
+
+			/* Replace native close X with left-collapse icon while docked */
+			& .ytfw-collapse-btn {
+				position: relative !important;
+
+				& :is(yt-icon, .yt-icon-shape, svg:not(.ytfw-collapse-icon)) {
+					opacity: 0 !important;
+				}
+
+				& > .ytfw-collapse-icon {
+					display: block !important;
+					position: absolute !important;
+					inset: 0 !important;
+					margin: auto !important;
+					color: #f1f1f1 !important;
+					fill: none !important;
+					pointer-events: none !important;
+				}
+			}
+
+			/* Prevent Chrome from skipping/culling inner lists */
+			&
+				:where(
+					#header,
+					#subheader,
+					#content,
+					#body,
+					#contents,
+					ytd-section-list-renderer,
+					ytd-item-section-renderer,
+					yt-item-section-renderer,
+					ytd-transcript-renderer,
+					ytd-transcript-segment-list-renderer,
+					ytd-macro-markers-list-renderer
+				) {
+				content-visibility: visible !important;
+				visibility: visible !important;
+			}
+
+			/* Base dark surfaces (:where lets specific component rules win cleanly) */
+			&
+				:where(
+					#subheader,
+					#content,
+					#body,
+					#scroll-container,
+					chip-bar-view-model,
+					yt-chip-cloud-renderer,
+					ytd-section-list-renderer,
+					ytd-item-section-renderer,
+					yt-item-section-renderer,
+					ytd-transcript-renderer,
+					ytd-transcript-search-panel-renderer,
+					ytd-transcript-segment-list-renderer,
+					ytd-macro-markers-list-renderer,
+					[class*='ChipBar' i],
+					[class*='SearchHeader' i]
+				) {
+				background: #181818 none !important;
+				color: #f1f1f1 !important;
+				border-color: rgba(255, 255, 255, 0.1) !important;
+			}
+
+			&
+				:where(
+					#header,
+					#header-container,
+					#title-container,
+					ytd-engagement-panel-title-header-renderer,
+					panel-header-view-model,
+					yt-panel-header-view-model,
+					[class*='PanelHeader' i],
+					[class*='HeaderViewModel' i]
+				) {
+				background: #212121 none !important;
+				color: #f1f1f1 !important;
+				border-color: rgba(255, 255, 255, 0.1) !important;
+			}
+
+			&
+				:where(
+					#header > *:not(button):not([role='tab']):not(.ytfw-search-pill),
+					#subheader > *:not(button):not([role='tab']):not(.ytfw-search-pill)
+				) {
+				background-color: transparent !important;
+				border-color: rgba(255, 255, 255, 0.1) !important;
+			}
+
+			&
+				:where(
+					#header,
+					ytd-engagement-panel-title-header-renderer,
+					panel-header-view-model,
+					yt-panel-header-view-model
+				)
+				:where(
+					h1,
+					h2,
+					h3,
+					#title-text,
+					#title,
+					yt-formatted-string,
+					.yt-core-attributed-string,
+					yt-icon,
+					.yt-icon-shape,
+					svg
+				) {
+				color: #f1f1f1 !important;
+				fill: currentColor !important;
+			}
+
+			/* Keep outer chip wrappers transparent (no dual square/rounded corners) */
+			&
+				:is(
+					chip-view-model,
+					chip-view-model button:has(.ytChipShapeChip),
+					[role='tab']:has(.ytChipShapeChip),
+					.ytChipShapeButtonReset
+				) {
+				background: transparent !important;
+				border: none !important;
+				box-shadow: none !important;
+			}
+
+			/* Chapters / Transcript tab chips — Inactive, Hover, Active */
+			&
+				:is(
+					.ytChipShapeChip,
+					yt-chip-cloud-chip-renderer:not(:has(.ytChipShapeChip)),
+					[role='tab']:not(:has(.ytChipShapeChip))
+				) {
+				background-color: rgba(255, 255, 255, 0.1) !important;
+				border-color: transparent !important;
+				border-radius: 8px !important;
+
+				&,
+				& * {
+					color: #f1f1f1 !important;
+				}
+
+				&:hover {
+					background-color: rgba(255, 255, 255, 0.2) !important;
+				}
+			}
+
+			& button:hover > .ytChipShapeChip {
+				background-color: rgba(255, 255, 255, 0.2) !important;
+			}
+
+			&
+				:is(
+					[aria-selected='true'] .ytChipShapeChip,
+					[aria-pressed='true'] .ytChipShapeChip,
+					.ytChipShapeChip.ytChipShapeActive,
+					.ytChipShapeChip[aria-selected='true'],
+					.iron-selected .ytChipShapeChip,
+					[role='tab'][aria-selected='true']:not(:has(.ytChipShapeChip)),
+					yt-chip-cloud-chip-renderer[selected]:not([selected='false']):not(:has(.ytChipShapeChip))
+				) {
+				background-color: #f1f1f1 !important;
+
+				&,
+				& * {
+					color: #0f0f0f !important;
+				}
+			}
+
+			/* Search transcript pill & clear button */
+			& .ytfw-search-pill {
+				background-color: #2f2f2f !important;
+				border: 1px solid rgba(255, 255, 255, 0.08) !important;
+				border-radius: 9999px !important;
+				color: #f1f1f1 !important;
+				box-shadow: none !important;
+				transition:
+					background-color 0.15s,
+					border-color 0.15s;
+
+				&:focus-within,
+				&:focus {
+					background-color: #383838 !important;
+					border-color: rgba(255, 255, 255, 0.28) !important;
+				}
+			}
+
+			& :is(.ytfw-search-row, .ytfw-search-pill) {
+				& :is(svg, yt-icon, .yt-icon-shape, button) {
+					color: #aaaaaa !important;
+					fill: currentColor !important;
+				}
+
+				& button:hover {
+					color: #f1f1f1 !important;
+
+					& :is(svg, yt-icon, .yt-icon-shape) {
+						color: #f1f1f1 !important;
+					}
+				}
+			}
+
+			& :is(input, textarea) {
+				color: #f1f1f1 !important;
+				-webkit-text-fill-color: #f1f1f1 !important;
+				caret-color: #f1f1f1 !important;
+			}
+
+			& .ytfw-search-input {
+				background: transparent !important;
+				border: none !important;
+				outline: none !important;
+				color: #f1f1f1 !important;
+				-webkit-text-fill-color: #f1f1f1 !important;
+				caret-color: #f1f1f1 !important;
+			}
+
+			& :is(input, textarea)::placeholder {
+				color: #9e9e9e !important;
+				-webkit-text-fill-color: #9e9e9e !important;
+				opacity: 1 !important;
+			}
+
+			& .ytfw-dup-placeholder {
+				opacity: 0 !important;
+				pointer-events: none !important;
+			}
+
+			& .ytfw-search-label {
+				color: #9e9e9e !important;
+			}
+
+			/* Chapter headings inside transcript */
+			&
+				:is(
+					ytd-transcript-section-header-renderer,
+					transcript-section-header-view-model,
+					[class*='SectionHeader' i]
+				) {
+				&,
+				& * {
+					color: #f1f1f1 !important;
+				}
+			}
+
+			/* Inactive timestamp badges */
+			& :is(.segment-timestamp, #time, [class*='Timestamp' i], [class*='TimeRange' i]) {
+				background-color: rgba(255, 255, 255, 0.1) !important;
+				border-radius: 9999px !important;
+
+				&,
+				& * {
+					color: #aaaaaa !important;
+				}
+			}
+
+			/* Transcript & Chapters rows (default, hover, active) */
+			&
+				:is(
+					transcript-segment-view-model,
+					ytd-transcript-segment-renderer,
+					timeline-chapter-view-model,
+					ytd-macro-markers-list-item-renderer,
+					macro-markers-list-item-view-model
+				) {
+				border-radius: 8px !important;
+
+				& :is(span, p, div, a, yt-formatted-string, .yt-core-attributed-string) {
+					color: #aaaaaa !important;
+				}
+
+				& :is(h1, h2, h3, h4, [class*='Title' i]) {
+					color: #f1f1f1 !important;
+				}
+
+				&:hover {
+					background-color: rgba(255, 255, 255, 0.06) !important;
+
+					& :is(span, p, div, a, yt-formatted-string, .yt-core-attributed-string) {
+						color: #f1f1f1 !important;
+					}
+				}
+
+				&:is(
+					[active]:not([active='false']),
+					[aria-current='true'],
+					.active,
+					[class*='Active'],
+					[class*='-active']
+				),
+				&
+					> :is(
+						[active]:not([active='false']),
+						[aria-current='true'],
+						.active,
+						[class*='Active'],
+						[class*='-active'],
+						[class*='highlight' i]
+					) {
+					background-color: rgba(255, 255, 255, 0.09) !important;
+					border-radius: 8px !important;
+
+					& :is(span, p, div, a, yt-formatted-string, .yt-core-attributed-string) {
+						color: #f1f1f1 !important;
+					}
+
+					& :is(.segment-timestamp, #time, [class*='Timestamp' i], [class*='TimeRange' i]) {
+						background-color: #263850 !important;
+
+						&,
+						& * {
+							color: #3ea6ff !important;
+						}
+					}
+				}
+			}
+
+			/* Floating "Sync to video time" pill button — lift above bottom tab bar (+ search bar when present) */
+			& :is(.ytSectionListRendererSyncContainer, #sync-container) {
+				pointer-events: none !important;
+
+				& button {
+					pointer-events: auto !important;
+				}
+			}
+
+			&
+				:where(#content, #footer)
+				:where(
+					button.ytSpecButtonShapeNextHost,
+					button.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled
+				) {
+				translate: 0 -50px !important;
+			}
+
+			&.ytfw-has-search
+				:where(#content, #footer)
+				:where(
+					button.ytSpecButtonShapeNextHost,
+					button.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled
+				) {
+				translate: 0 -106px !important;
+			}
+
+			&.ytfw-panel
+				:is(
+					transcript-segment-view-model,
+					ytd-transcript-segment-renderer,
+					timeline-chapter-view-model,
+					ytd-macro-markers-list-item-renderer,
+					macro-markers-list-item-view-model,
+					.ytfw-search-row,
+					.ytfw-search-pill,
+					ytd-transcript-search-box-renderer
+				)
+				button {
+				translate: none !important;
+			}
+
+			& .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled {
+				background-color: #f1f1f1 !important;
+
+				&,
+				& * {
+					color: #0f0f0f !important;
+				}
+
+				&:hover {
+					background-color: #d9d9d9 !important;
+				}
+			}
+
+			/* Stretch inner scroll area + contain scroll ONLY on real scrollers */
+			& > #content,
+			& #body.ytd-transcript-renderer {
+				flex: 1 1 auto !important;
+				min-height: 0 !important;
+				max-height: none !important;
+				height: auto !important;
+				overflow-y: auto !important;
+				overscroll-behavior-y: contain !important;
+			}
+		}
+	}
+}

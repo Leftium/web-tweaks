@@ -212,6 +212,7 @@ document.head.append(el);\n`
 		expect(tsBuilt).toContain('// @name         Alpha TS');
 		expect(tsBuilt).toContain('body { color: red; }');
 		expect(tsBuilt).toContain('(function()');
+		expect(tsBuilt).toMatch(/['"]use strict['"];/);
 
 		const tsReadme = await fs.readFile(path.join(outDir, 'alpha-ts.md'), 'utf8');
 		expect(tsReadme).toContain(

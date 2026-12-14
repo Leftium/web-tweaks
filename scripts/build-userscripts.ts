@@ -50,7 +50,8 @@ export async function buildUserscript(
 					output: {
 						format: 'iife',
 						entryFileNames: `${script.slug}.user.js`,
-						banner
+						banner,
+						intro: "'use strict';"
 					}
 				}
 			}

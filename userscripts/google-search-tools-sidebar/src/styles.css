@@ -1,0 +1,484 @@
+@media (width >= 1100px) {
+	html.gsb-js.gsb-active {
+		--gsb-sidebar-width: 156px;
+		--gsb-sidebar-gap: 20px;
+		--gsb-sidebar-gutter: 20px;
+		--gsb-sidebar-top: 165px;
+
+		/* Compact sidebar below 1360px so a full 652px center column + 372px
+		 * side panel + clean spacer fit comfortably without shrinking content. */
+		@media (width < 1360px) {
+			--gsb-sidebar-width: 136px;
+			--gsb-sidebar-gap: 12px;
+			--gsb-sidebar-gutter: 12px;
+		}
+
+		/* Google's desktop grid has a 20px column gap after column 1. */
+		--gsb-left-track: calc(
+			var(--gsb-sidebar-gutter) + var(--gsb-sidebar-width) + var(--gsb-sidebar-gap) - 20px
+		);
+		/* Match Google's centered 20-column track (1100px content) on wide viewports. */
+		--gsb-content-left: max(calc(var(--gsb-left-track) + 20px), calc((100% - 1100px) / 2));
+		--gsb-sidebar-left: calc(
+			var(--gsb-content-left) - var(--gsb-sidebar-width) - var(--gsb-sidebar-gap)
+		);
+		--gsb-radius: 6px;
+		--gsb-text: var(--YLNNHc, var(--COEmY, currentColor));
+		--gsb-muted: var(--bbQxAb, var(--IXoxUe, color-mix(in srgb, var(--gsb-text) 72%, transparent)));
+		--gsb-border: color-mix(in srgb, var(--gsb-text) 16%, transparent);
+		--gsb-hover: var(--XKMDxc, color-mix(in srgb, var(--gsb-text) 8%, transparent));
+
+		/* Collapse Google's empty 76px header spacer on News (prevents vertical snap). */
+		&.gsb-news #sfcnt:empty {
+			height: 0 !important;
+			min-height: 0 !important;
+		}
+
+		/* Frame-0 standard 20-column desktop grid lock (eliminates horizontal snap
+		 * while #hdtb filter links are still streaming/hydrating). */
+		&:not(.gsb-images) {
+			& body {
+				--center-abs-margin: var(--gsb-content-left) !important;
+			}
+
+			& :is(#searchform, #rcnt, #fbar, .YNk70c),
+			& #cnt > div:has(#hdtb-tls) {
+				grid-template-columns:
+					minmax(var(--gsb-left-track), 1fr)
+					repeat(12, 36px)
+					repeat(8, minmax(0, 36px))
+					minmax(0px, 1fr) !important;
+			}
+
+			/* Preserve both the full 652px center column and 372px right panel when
+			 * a Knowledge Panel / AI Overview side panel is open. */
+			&
+				:is(#rcnt, .YNk70c):has(
+					:is(#rhs, [data-container-id='rhs-col']):not(
+						:empty,
+						[hidden],
+						[style*='display: none' i],
+						[style*='display:none' i]
+					)
+				) {
+				grid-template-columns:
+					minmax(var(--gsb-left-track), 1fr)
+					repeat(12, 36px)
+					minmax(0px, 36px)
+					repeat(7, 36px)
+					minmax(0px, 1fr) !important;
+			}
+		}
+
+		/* Frame-0 Images layout lock: pin 156px sidebar to far left below topic pills
+		 * and let the image grid fill the remaining width cleanly. */
+		&.gsb-images {
+			--gsb-sidebar-width: 156px;
+			--gsb-sidebar-gutter: 16px;
+			--gsb-sidebar-gap: 16px;
+			--gsb-sidebar-top: 220px;
+			--gsb-sidebar-left: var(--gsb-sidebar-gutter);
+			--gsb-images-offset: calc(
+				var(--gsb-sidebar-gutter) + var(--gsb-sidebar-width) + var(--gsb-sidebar-gap)
+			);
+
+			& #hdtb {
+				padding-right: 0 !important;
+			}
+
+			/* Offset #center_col directly so initial and dynamically loaded batches
+			 * share the exact same width and left alignment with no overflow. */
+			& #center_col {
+				flex: 1 1 0% !important;
+				width: auto !important;
+				max-width: 100% !important;
+				min-width: 0 !important;
+				margin-left: 0 !important;
+				padding-left: var(--gsb-images-offset) !important;
+				box-sizing: border-box !important;
+
+				& div:has(.srKDX.cvP2Ce),
+				& .srKDX.cvP2Ce,
+				& .srKDX.cvP2Ce > .kb0PBd {
+					width: auto !important;
+					max-width: 100% !important;
+					min-width: 0 !important;
+					box-sizing: border-box !important;
+				}
+			}
+
+			& :is(#appbar, #extabar, #fbar):not(:has(#hdtb)):not(#center_col *) {
+				padding-left: var(--gsb-images-offset) !important;
+				box-sizing: border-box !important;
+			}
+		}
+
+		/* Hide the top "Tools" toggle button immediately on Frame 0. */
+		& #hdtb-tls {
+			display: none !important;
+		}
+
+		/* Pull #hdtb out of normal flow immediately on Frame 0 so it never flashes
+		 * inline above results, aligned dynamically once measured. */
+		& #hdtb {
+			position: absolute !important;
+			top: var(--gsb-js-top, var(--gsb-sidebar-top)) !important;
+			left: var(--gsb-sidebar-left) !important;
+			z-index: 45 !important;
+			width: var(--gsb-sidebar-width) !important;
+			height: auto !important;
+			min-height: 0 !important;
+			margin: 0 !important;
+			padding: 0 8px 16px 0 !important;
+			box-sizing: border-box !important;
+			background: transparent !important;
+			overflow: visible !important;
+
+			@media (prefers-reduced-motion: no-preference) {
+				transition: opacity 0.25s ease;
+			}
+
+			/* Uncollapse #hdtb's zero-height wrapper shells. */
+			& > div,
+			& > div > div {
+				position: static !important;
+				height: auto !important;
+				min-height: 0 !important;
+				overflow: visible !important;
+			}
+
+			/* Reveal outer Tools list and each filter group's nested list while
+			 * leaving Custom Range <g-dialog> hidden until triggered. */
+			& div:has(> [role='list']) {
+				display: block !important;
+				position: static !important;
+				width: 100% !important;
+				height: auto !important;
+				opacity: 1 !important;
+				visibility: visible !important;
+				overflow: visible !important;
+			}
+
+			& [role='list'] {
+				position: static !important;
+				display: flex !important;
+				flex-direction: column !important;
+				width: 100% !important;
+				min-width: 0 !important;
+				max-width: 100% !important;
+				height: auto !important;
+				max-height: none !important;
+				margin: 0 !important;
+				padding: 0 !important;
+				border: 0 !important;
+				border-radius: 0 !important;
+				background: transparent !important;
+				box-shadow: none !important;
+				opacity: 1 !important;
+				visibility: visible !important;
+				overflow: visible !important;
+				pointer-events: auto !important;
+			}
+
+			/* Vertical rhythm, subtle group separators, and JS-stamped group order. */
+			& [data-gsb-outer-list='1'] {
+				gap: 8px !important;
+
+				& > div {
+					display: flex !important;
+					flex-direction: column !important;
+					gap: 2px !important;
+					width: 100% !important;
+					order: var(--gsb-order, 50) !important;
+				}
+
+				& > div[data-gsb-group='filter'] {
+					padding-bottom: 8px !important;
+					border-bottom: 1px solid var(--gsb-border) !important;
+				}
+
+				& > div[data-gsb-kind='actions'],
+				& > div[data-gsb-kind='stats'] {
+					gap: 0 !important;
+					margin-top: 0 !important;
+				}
+
+				/* Hide Google's vertical toolbar divider inside Actions. */
+				&
+					> div[data-gsb-kind='actions']
+					> div:not([role='listitem']):not(:has(a, [role='link'], #result-stats)) {
+					display: none !important;
+				}
+
+				/* Separate result stats from Actions with a single divider. */
+				&[data-gsb-has-actions='1'] [role='listitem']:has(#result-stats:not(:empty)) {
+					padding-top: 8px !important;
+					border-top: 1px solid var(--gsb-border) !important;
+				}
+
+				& > div[data-gsb-kind='actions'] > [role='listitem']:has(#result-stats:not(:empty)) {
+					margin-top: 8px !important;
+				}
+
+				& > div[data-gsb-kind='empty'],
+				& > div[data-gsb-kind='stats']:has(#result-stats:empty) {
+					display: none !important;
+				}
+			}
+
+			/* Hide redundant dropdown trigger headers ("Any time", "All results", etc.). */
+			& [role='list'] [role='listitem'] > div:has(> [role='button'][aria-controls]),
+			& [role='button'][aria-controls] {
+				display: none !important;
+			}
+
+			/* Normalize listitem wrappers and strip Google's menu chrome/checkmarks. */
+			& [role='list'] [role='listitem'] {
+				display: block !important;
+				width: 100% !important;
+				height: auto !important;
+				min-height: 0 !important;
+				margin: 0 !important;
+				padding: 0 !important;
+				background: transparent !important;
+				box-sizing: border-box !important;
+
+				& > div:where(:not(:has(> [role='list'], > [role='button'][aria-controls]))) {
+					&:not([role='button'], [role='link'], [data-gsb-swatch-grid='1']) {
+						position: static !important;
+						display: block !important;
+						width: 100% !important;
+						min-height: 0 !important;
+						margin: 0 !important;
+						padding: 0 !important;
+						border: 0 !important;
+						border-radius: var(--gsb-radius) !important;
+						background: transparent !important;
+						box-shadow: none !important;
+					}
+
+					&::before,
+					&::after {
+						display: none !important;
+						content: none !important;
+					}
+				}
+			}
+
+			/* Result stats ("About 1.2M results (240ms)") at the bottom of the sidebar. */
+			& [role='listitem']:has(#result-stats:empty) {
+				display: none !important;
+			}
+
+			& [role='listitem']:has(#result-stats:not(:empty)) {
+				order: 100;
+				opacity: 1 !important;
+				visibility: visible !important;
+
+				& div:not(#result-stats) {
+					position: static !important;
+					height: auto !important;
+					overflow: visible !important;
+					opacity: 1 !important;
+					visibility: visible !important;
+				}
+			}
+
+			& #result-stats {
+				position: static !important;
+				display: block !important;
+				width: 100% !important;
+				height: auto !important;
+				min-height: 0 !important;
+				margin: 0 !important;
+				padding: 0 8px !important;
+				box-sizing: border-box !important;
+				color: var(--gsb-muted) !important;
+				font-size: 11.5px !important;
+				font-weight: 400 !important;
+				line-height: 1.35 !important;
+				text-align: left !important;
+				white-space: normal !important;
+				overflow-wrap: break-word !important;
+				overflow: visible !important;
+				opacity: 1 !important;
+				visibility: visible !important;
+			}
+
+			/* Compact rows shared by filter links, "Custom range...", and Actions. */
+			& [data-gsb-kind='actions'] :is([role='link'], a),
+			& [data-gsb-group='filter'] [role='list'] [role='listitem']:not([data-gsb-swatch-item='1']) a,
+			&
+				[data-gsb-group='filter']
+				[role='list']
+				[role='listitem']
+				> [role='button']:not([aria-controls]) {
+				position: static !important;
+				display: block !important;
+				width: 100% !important;
+				height: auto !important;
+				min-height: 24px !important;
+				margin: 0 !important;
+				padding: 4px 8px !important;
+				box-sizing: border-box !important;
+				border: 0 !important;
+				border-radius: var(--gsb-radius) !important;
+				background: transparent !important;
+				box-shadow: none !important;
+				color: var(--gsb-muted) !important;
+				font-size: 13px !important;
+				font-weight: 400 !important;
+				line-height: 1.25 !important;
+				text-align: left !important;
+				text-decoration: none !important;
+				white-space: nowrap !important;
+				overflow: hidden !important;
+				text-overflow: ellipsis !important;
+				cursor: pointer !important;
+
+				&[role='button']::before,
+				&[role='button']::after {
+					display: none !important;
+					content: none !important;
+				}
+
+				&:is(:hover, :focus-visible) {
+					background: var(--gsb-hover) !important;
+					color: var(--gsb-text) !important;
+					text-decoration: none !important;
+				}
+
+				&[aria-current='page'] {
+					color: var(--gsb-text) !important;
+					font-weight: 700 !important;
+				}
+
+				/* Active custom date range wraps cleanly across 1–2 lines. */
+				&[data-gsb-custom-active='1'] {
+					white-space: normal !important;
+					overflow: visible !important;
+					text-overflow: clip !important;
+					color: var(--gsb-text) !important;
+					font-weight: 700 !important;
+					line-height: 1.25 !important;
+				}
+
+				/* Instant click feedback before full-page navigation settles. */
+				&[data-gsb-demoted='1'] {
+					color: var(--gsb-muted) !important;
+					font-weight: 400 !important;
+				}
+
+				&[data-gsb-pending='1'] {
+					color: var(--gsb-text) !important;
+					font-weight: 700 !important;
+					background: var(--gsb-hover) !important;
+				}
+			}
+
+			/* Keep Actions emphasized while still allowing hover/pending above to win. */
+			& [data-gsb-kind='actions'] :is([role='link'], a):not([data-gsb-pending='1']) {
+				color: var(--gsb-text) !important;
+				font-weight: 600 !important;
+			}
+
+			/* Clip long inner-wrapped labels (e.g. non-English locales) with ellipsis. */
+			&
+				[data-gsb-group='filter']
+				[role='list']
+				[role='listitem']:not([data-gsb-swatch-item='1'])
+				a
+				:is(div, span) {
+				max-width: 100% !important;
+				min-width: 0 !important;
+				white-space: nowrap !important;
+				overflow: hidden !important;
+				text-overflow: ellipsis !important;
+			}
+
+			/* Images 12-color palette arranged as a compact 6-column grid (2 rows of 6). */
+			& [data-gsb-swatch-item='1'] [data-gsb-swatch-grid='1'],
+			& [data-gsb-swatch-item='1'][data-gsb-swatch-grid='1'] {
+				display: grid !important;
+				grid-template-columns: repeat(6, 18px) !important;
+				gap: 6px !important;
+				align-items: center !important;
+				justify-items: center !important;
+				justify-content: start !important;
+				width: 100% !important;
+				height: auto !important;
+				padding: 4px 8px !important;
+				box-sizing: border-box !important;
+
+				& > :not(a) {
+					display: flex !important;
+					align-items: center !important;
+					justify-content: center !important;
+					width: auto !important;
+					min-width: 0 !important;
+					margin: 0 !important;
+					padding: 0 !important;
+					border-color: transparent !important;
+					outline: none !important;
+					box-shadow: none !important;
+				}
+
+				& a {
+					display: block !important;
+					margin: 0 !important;
+					border-radius: 3px !important;
+					border-color: var(--gsb-border) !important;
+					outline: none !important;
+					box-shadow: none !important;
+
+					& :is(span, div) {
+						border-color: var(--gsb-border) !important;
+						outline: none !important;
+						box-shadow: none !important;
+					}
+
+					&:is(:hover, :focus-visible) {
+						outline: 2px solid var(--gsb-muted) !important;
+						outline-offset: 1px !important;
+						box-shadow: none !important;
+					}
+
+					&:is([data-gsb-swatch-active='1'], [data-gsb-swatch-pending='1']):not(
+							[data-gsb-swatch-demoted='1']
+						) {
+						outline: 2px solid var(--gsb-text) !important;
+						outline-offset: 1px !important;
+						box-shadow: none !important;
+					}
+
+					&[data-gsb-swatch-demoted='1'] {
+						outline: none !important;
+					}
+				}
+			}
+		}
+
+		/* Keep #hdtb hidden until JS finishes ordering, injecting presets, and
+		 * measuring vertical alignment — prevents any sidebar flash or reordering. */
+		&:not(.gsb-ready) #hdtb {
+			opacity: 0 !important;
+			transition: none !important;
+			pointer-events: none !important;
+		}
+
+		/* URL-driven resting opacity for active filters. */
+		&.gsb-ready:not(.gsb-filtered) #hdtb {
+			opacity: 0.28 !important;
+		}
+
+		&.gsb-ready.gsb-filtered #hdtb {
+			opacity: 0.78 !important;
+		}
+
+		&.gsb-ready #hdtb:is(:hover, :focus-within),
+		&.gsb-ready.gsb-navigating #hdtb {
+			opacity: 1 !important;
+			z-index: 200 !important;
+		}
+	}
+}

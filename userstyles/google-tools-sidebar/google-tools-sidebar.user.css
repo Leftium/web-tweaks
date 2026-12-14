@@ -1,0 +1,697 @@
+/* ==UserStyle==
+@name           Google Search Sidebar
+@namespace      Leftium.com
+@version        0.1.0
+@description    Moves Google Search Tools filters into a compact left sidebar on desktop using pure CSS.
+@author         Leftium
+@license        MIT
+@preprocessor   default
+==/UserStyle== */
+
+@-moz-document regexp("^https://(?:www\\.)?google\\.[^/]+/search\\?.*")
+{
+	@media (width >= 1100px) {
+		/* Activate on any search mode with Tools filters except incompatible
+     * vertical layouts (Places, Products/Shopping, Lodging, Jobs,
+     * Things to do, Lens, AI Mode, Maps, Flights, Finance, Patents). */
+		body:not(
+				:has(
+					#tsf
+						input[name='udm']:is(
+							[value='1'],
+							[value='3'],
+							[value='5'],
+							[value='8'],
+							[value='15'],
+							[value='28'],
+							[value='44'],
+							[value='48'],
+							[value='50'],
+							[value='places'],
+							[value='products'],
+							[value='jobs'],
+							[value='shopping']
+						),
+					#tsf
+						input[name='tbm']:is(
+							[value='shop'],
+							[value='lcl'],
+							[value='map'],
+							[value='flm'],
+							[value='fin'],
+							[value='pts']
+						)
+				)
+			):has(#hdtb [role='list'] a[href*='tbs=']) {
+			--gsb-sidebar-width: 156px;
+			--gsb-sidebar-gap: 20px;
+			--gsb-sidebar-gutter: 20px;
+			--gsb-sidebar-top: 165px;
+
+			/* Compact sidebar below 1360px so a full 652px center column + 372px
+       * side panel + clean spacer fit comfortably without shrinking content. */
+			@media (width < 1360px) {
+				--gsb-sidebar-width: 136px;
+				--gsb-sidebar-gap: 12px;
+				--gsb-sidebar-gutter: 12px;
+			}
+
+			/* Google's desktop grid has a 20px column gap after column 1. */
+			--gsb-left-track: calc(
+				var(--gsb-sidebar-gutter) + var(--gsb-sidebar-width) + var(--gsb-sidebar-gap) - 20px
+			);
+			/* Match Google's centered 20-column track (1100px content) on wide viewports. */
+			--gsb-content-left: max(calc(var(--gsb-left-track) + 20px), calc((100% - 1100px) / 2));
+			--gsb-sidebar-left: calc(
+				var(--gsb-content-left) - var(--gsb-sidebar-width) - var(--gsb-sidebar-gap)
+			);
+			--gsb-radius: 6px;
+			--gsb-text: var(--YLNNHc, var(--COEmY, currentColor));
+			--gsb-muted: var(
+				--bbQxAb,
+				var(--IXoxUe, color-mix(in srgb, var(--gsb-text) 72%, transparent))
+			);
+			--gsb-border: color-mix(in srgb, var(--gsb-text) 16%, transparent);
+			--gsb-hover: var(--XKMDxc, color-mix(in srgb, var(--gsb-text) 8%, transparent));
+
+			/* Collapse Google's empty 76px header spacer on the News tab so the nav
+       * bar aligns with the sidebar top offset across all modes. */
+			&:has(#tsf input[name='tbm'][value='nws'], #tsf input[name='udm'][value='12']) #sfcnt:empty {
+				height: 0 !important;
+				min-height: 0 !important;
+			}
+
+			/* Standard 20-column desktop SERP modes (everything except Images). */
+			&:not(
+				:has(
+					#tsf input[name='udm']:is([value='2'], [value='images']),
+					#tsf input[name='tbm'][value='isch']
+				)
+			) {
+				--center-abs-margin: var(--gsb-content-left) !important;
+
+				/* Shift Google's horizontal grid bands in lockstep without overflowing
+         * narrower desktop viewports (1100px..1359px). */
+				& :is(#searchform, #rcnt, #fbar, .YNk70c),
+				& #cnt > div:has(#hdtb-tls) {
+					grid-template-columns:
+						minmax(var(--gsb-left-track), 1fr)
+						repeat(12, 36px)
+						repeat(8, minmax(0, 36px))
+						minmax(0px, 1fr) !important;
+				}
+
+				/* When a Knowledge Panel / AI Overview side panel is open, preserve
+         * both the full 652px center column and the full 372px right panel,
+         * letting only the col-14 spacer track flex (40px..76px with gaps). */
+				&
+					:is(#rcnt, .YNk70c):has(
+						:is(#rhs, [data-container-id='rhs-col']):not(
+							:empty,
+							[hidden],
+							[style*='display: none' i],
+							[style*='display:none' i]
+						)
+					) {
+					grid-template-columns:
+						minmax(var(--gsb-left-track), 1fr)
+						repeat(12, 36px)
+						minmax(0px, 36px)
+						repeat(7, 36px)
+						minmax(0px, 1fr) !important;
+				}
+			}
+
+			/* Hide the top "Tools" toggle button once filters live in the sidebar. */
+			& #hdtb-tls {
+				display: none !important;
+			}
+
+			/* Position #hdtb as a scrolling left sidebar aligned with the nav tabs. */
+			& #hdtb {
+				position: absolute !important;
+				top: var(--gsb-sidebar-top) !important;
+				left: var(--gsb-sidebar-left) !important;
+				z-index: 45 !important;
+				width: var(--gsb-sidebar-width) !important;
+				height: auto !important;
+				min-height: 0 !important;
+				margin: 0 !important;
+				padding: 0 8px 16px 0 !important;
+				box-sizing: border-box !important;
+				background: transparent !important;
+				overflow: visible !important;
+				opacity: 0.28;
+
+				@media (prefers-reduced-motion: no-preference) {
+					transition: opacity 0.25s ease;
+				}
+
+				/* Uncollapse #hdtb's zero-height wrapper shells. */
+				& > div,
+				& > div > div {
+					position: static !important;
+					height: auto !important;
+					min-height: 0 !important;
+					overflow: visible !important;
+				}
+
+				/* Reveal the outer Tools list and each filter group's nested list.
+         * Scoped to containers of [role="list"] so Custom Range <g-dialog>
+         * stays hidden until triggered. */
+				& div:has(> [role='list']) {
+					display: block !important;
+					position: static !important;
+					width: 100% !important;
+					height: auto !important;
+					opacity: 1 !important;
+					visibility: visible !important;
+					overflow: visible !important;
+				}
+
+				& [role='list'] {
+					position: static !important;
+					display: flex !important;
+					flex-direction: column !important;
+					width: 100% !important;
+					min-width: 0 !important;
+					max-width: 100% !important;
+					height: auto !important;
+					max-height: none !important;
+					margin: 0 !important;
+					padding: 0 !important;
+					border: 0 !important;
+					border-radius: 0 !important;
+					background: transparent !important;
+					box-shadow: none !important;
+					opacity: 1 !important;
+					visibility: visible !important;
+					overflow: visible !important;
+					pointer-events: auto !important;
+				}
+
+				/* Vertical rhythm, subtle group separators, and consistent group order. */
+				& [role='list']:has([role='list']) {
+					gap: 8px !important;
+
+					& > div {
+						display: flex !important;
+						flex-direction: column !important;
+						gap: 2px !important;
+						width: 100% !important;
+					}
+
+					/* Default slot + hairline divider for filter groups so unknown or
+           * regional groups stay cleanly ordered above Actions. */
+					& > div:has([role='list']) {
+						order: 50;
+						padding-bottom: 8px !important;
+						border-bottom: 1px solid var(--gsb-border) !important;
+					}
+
+					/* Multi-value groups keep at least two distinct values in their own
+           * links whether active or inactive, preventing cross-group collisions. */
+					/* 2. Time */
+					&
+						> div:has([role='list']):has(a[href*='qdr:d'], a[href*='qdr:w']):has(
+							a[href*='qdr:m'],
+							a[href*='qdr:y']
+						) {
+						order: 2;
+					}
+
+					/* 4. Video duration */
+					&
+						> div:has([role='list']):is(
+							:has(a[href*='dur:s']):has(a[href*='dur:m']),
+							:has(a[href*='dur:m']):has(a[href*='dur:l']),
+							:has(a[href*='dur:s']):has(a[href*='dur:l'])
+						) {
+						order: 4;
+					}
+
+					/* 99. Actions (Advanced Search & Clear) and standalone Result stats. */
+					& > div:not(:has([role='list'])) {
+						order: 99;
+						gap: 0 !important;
+						margin-top: 0 !important;
+
+						/* Hide Google's vertical toolbar divider in the sidebar. */
+						& > div:not([role='listitem']):not(:has(a, [role='link'], #result-stats)) {
+							display: none !important;
+						}
+
+						/* Separate result stats from Actions with a single divider (avoiding
+             * a double border when no Actions exist above standalone stats). */
+						&:has(a, [role='link']) > [role='listitem']:has(#result-stats:not(:empty)),
+						&:has(a, [role='link'])
+							~ div:not(:has([role='list']))
+							[role='listitem']:has(#result-stats:not(:empty)) {
+							padding-top: 8px !important;
+							border-top: 1px solid var(--gsb-border) !important;
+						}
+
+						&:has(a, [role='link']) > [role='listitem']:has(#result-stats:not(:empty)) {
+							margin-top: 8px !important;
+						}
+
+						/* 100. Pin standalone stats wrapper to the bottom (collapse if empty). */
+						&:not(:has(a, [role='link'])):has(#result-stats) {
+							order: 100;
+						}
+
+						&:not(:has(a, [role='link'])):has(#result-stats:empty) {
+							display: none !important;
+						}
+					}
+				}
+
+				/* Hide redundant dropdown trigger headers ("Any time", "All results", etc.). */
+				& [role='list'] [role='listitem'] > div:has(> [role='button'][aria-controls]),
+				& [role='button'][aria-controls] {
+					display: none !important;
+				}
+
+				/* Normalize each listitem wrapper and strip Google's menu chrome/checkmarks. */
+				& [role='list'] [role='listitem'] {
+					display: block !important;
+					width: 100% !important;
+					height: auto !important;
+					min-height: 0 !important;
+					margin: 0 !important;
+					padding: 0 !important;
+					background: transparent !important;
+					box-sizing: border-box !important;
+
+					& > div:where(:not(:has(> [role='list'], > [role='button'][aria-controls]))) {
+						&:not([role='button'], [role='link']) {
+							position: static !important;
+							display: block !important;
+							width: 100% !important;
+							min-height: 0 !important;
+							margin: 0 !important;
+							padding: 0 !important;
+							border: 0 !important;
+							border-radius: var(--gsb-radius) !important;
+							background: transparent !important;
+							box-shadow: none !important;
+						}
+
+						&::before,
+						&::after {
+							display: none !important;
+							content: none !important;
+						}
+					}
+				}
+
+				/* Result stats ("About X results (0.20s)") at the bottom of the sidebar. */
+				& [role='listitem']:has(#result-stats:empty) {
+					display: none !important;
+				}
+
+				& [role='listitem']:has(#result-stats:not(:empty)) {
+					order: 100;
+					opacity: 1 !important;
+					visibility: visible !important;
+
+					& div:not(#result-stats) {
+						position: static !important;
+						height: auto !important;
+						overflow: visible !important;
+						opacity: 1 !important;
+						visibility: visible !important;
+					}
+				}
+
+				& #result-stats {
+					position: static !important;
+					display: block !important;
+					width: 100% !important;
+					height: auto !important;
+					min-height: 0 !important;
+					margin: 0 !important;
+					padding: 0 8px !important;
+					box-sizing: border-box !important;
+					color: var(--gsb-muted) !important;
+					font-size: 11.5px !important;
+					font-weight: 400 !important;
+					line-height: 1.35 !important;
+					text-align: left !important;
+					white-space: normal !important;
+					overflow-wrap: break-word !important;
+					overflow: visible !important;
+					opacity: 1 !important;
+					visibility: visible !important;
+				}
+
+				/* Compact rows shared by filter links, "Custom range...", and Actions.
+         * Excludes only the 12-swatch palette listitem so text color options
+         * ("Black and white", "Transparent") stay styled even when their URLs
+         * inherit an active isc: parameter. */
+				& [role='list']:has([role='list']) > div:not(:has([role='list'])) :is([role='link'], a),
+				&
+					[role='list']
+					[role='list']
+					[role='listitem']:not(
+						:has(a[href*='isc:red'], a[href*='isc:orange']):has(
+							a[href*='isc:blue'],
+							a[href*='isc:green']
+						)
+					)
+					a,
+				& [role='list'] [role='list'] [role='listitem'] > [role='button']:not([aria-controls]) {
+					position: static !important;
+					display: block !important;
+					width: 100% !important;
+					height: auto !important;
+					min-height: 24px !important;
+					margin: 0 !important;
+					padding: 4px 8px !important;
+					box-sizing: border-box !important;
+					border: 0 !important;
+					border-radius: var(--gsb-radius) !important;
+					background: transparent !important;
+					box-shadow: none !important;
+					color: var(--gsb-muted) !important;
+					font-size: 13px !important;
+					font-weight: 400 !important;
+					line-height: 1.25 !important;
+					text-align: left !important;
+					text-decoration: none !important;
+					white-space: nowrap !important;
+					overflow: hidden !important;
+					text-overflow: ellipsis !important;
+					cursor: pointer !important;
+
+					&[role='button']::before,
+					&[role='button']::after {
+						display: none !important;
+						content: none !important;
+					}
+
+					&:is(:hover, :focus-visible) {
+						background: var(--gsb-hover) !important;
+						color: var(--gsb-text) !important;
+						text-decoration: none !important;
+					}
+
+					/* Active filter highlight. */
+					&[aria-current='page'] {
+						color: var(--gsb-text) !important;
+						font-weight: 700 !important;
+					}
+				}
+
+				/* Emphasize Advanced Search and Clear action rows above muted options. */
+				& [role='list']:has([role='list']) > div:not(:has([role='list'])) :is([role='link'], a) {
+					color: var(--gsb-text) !important;
+					font-weight: 600 !important;
+				}
+			}
+
+			/* Highlight "Custom range..." when a custom date range (cdr:1) is active,
+       * since Google displays the active range only in the hidden trigger. */
+			&:has(:is(#tsf, #hdtb) input[name='tbs'][value*='cdr:1'])
+				#hdtb
+				[role='list']
+				[role='list']:has(a[href*='qdr:d'], a[href*='qdr:w'])
+				[role='listitem']
+				> [role='button']:not([aria-controls]) {
+				color: var(--gsb-text) !important;
+				font-weight: 700 !important;
+			}
+
+			/* Binary / single-param group ordering. When a param is inactive, only
+       * its own group carries it; when active, all other groups inherit it on
+       * real /search? links while its own group's reset link omits it. */
+			/* 1. Matching (All/Web/Forums) or Recent/Archives (News) */
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='li:1'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='li:1']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='li:1']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='li:1'])),
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='ar:1'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='ar:1']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='ar:1']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='ar:1'])) {
+				order: 1;
+			}
+
+			/* 3. Sort (News / Books) */
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='sbd:1'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='sbd:1']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='sbd:1']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='sbd:1'])) {
+				order: 3;
+			}
+
+			/* 5. Video quality */
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='hq:'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='hq:']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='hq:']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='hq:'])) {
+				order: 5;
+			}
+
+			/* 6. Video captions */
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='cc:1'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='cc:1']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='cc:1']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='cc:1'])) {
+				order: 6;
+			}
+
+			/* 7. Video source */
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='srcf:'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='srcf:']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='tbs'][value*='srcf:']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='srcf:'])) {
+				order: 7;
+			}
+
+			/* 8. Language */
+			&:where(:not(:has(:is(#tsf, #hdtb) input[name='lr'][value*='lang_'])))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='lr=lang_']),
+			&:where(:has(:is(#tsf, #hdtb) input[name='lr'][value*='lang_']))
+				#hdtb
+				[role='list']:has([role='list'])
+				> div:has([role='list'] a[href*='/search?']:not([href*='lr=lang_'])) {
+				order: 8;
+			}
+
+			/* Images tab (udm=2 / udm=images / tbm=isch): pin sidebar to the far left
+       * below the topic pills bar and let results fill the remaining width. */
+			&:has(
+				#tsf input[name='udm']:is([value='2'], [value='images']),
+				#tsf input[name='tbm'][value='isch']
+			) {
+				--gsb-sidebar-width: 200px;
+				--gsb-sidebar-gutter: 16px;
+				--gsb-sidebar-gap: 16px;
+				--gsb-sidebar-top: 220px;
+				--gsb-sidebar-left: var(--gsb-sidebar-gutter);
+				--gsb-images-offset: calc(
+					var(--gsb-sidebar-gutter) + var(--gsb-sidebar-width) + var(--gsb-sidebar-gap)
+				);
+
+				& #hdtb {
+					padding-right: 4px !important;
+				}
+
+				/* Apply the sidebar offset directly to #center_col (not #rcnt or
+         * #botstuff) so initial and dynamically loaded image batches share
+         * the exact same shrunk width and left alignment with no overflow. */
+				& #center_col {
+					flex: 1 1 0% !important;
+					width: auto !important;
+					max-width: 100% !important;
+					min-width: 0 !important;
+					margin-left: 0 !important;
+					padding-left: var(--gsb-images-offset) !important;
+					box-sizing: border-box !important;
+
+					& div:has(.srKDX.cvP2Ce),
+					& .srKDX.cvP2Ce,
+					& .srKDX.cvP2Ce > .kb0PBd {
+						width: auto !important;
+						max-width: 100% !important;
+						min-width: 0 !important;
+						box-sizing: border-box !important;
+					}
+				}
+
+				/* Pad footer/top bars only when outside #center_col so #botstuff never
+         * gets double-padded. */
+				& :is(#appbar, #extabar, #fbar):not(:has(#hdtb)):not(#center_col *) {
+					padding-left: var(--gsb-images-offset) !important;
+					box-sizing: border-box !important;
+				}
+
+				/* Images group order: Size -> Color -> Type -> Time -> Usage rights -> Actions.
+         * Multi-value checks keep the order stable regardless of which filter is active. */
+				& #hdtb [role='list']:has([role='list']) {
+					&
+						> div:has([role='list']):is(
+							:has(a[href*='isz:l']):has(a[href*='isz:m']),
+							:has(a[href*='isz:m']):has(a[href*='isz:i']),
+							:has(a[href*='isz:l']):has(a[href*='isz:i'])
+						) {
+						order: 1;
+					}
+
+					&
+						> div:has([role='list']):has(a[href*='isc:red'], a[href*='isc:orange']):has(
+							a[href*='isc:blue'],
+							a[href*='isc:green']
+						) {
+						order: 2;
+					}
+
+					&
+						> div:has([role='list']):is(
+							:has(a[href*='itp:clipart']):has(a[href*='itp:lineart']),
+							:has(a[href*='itp:lineart']):has(a[href*='itp:animated']),
+							:has(a[href*='itp:clipart']):has(a[href*='itp:animated'])
+						) {
+						order: 3;
+					}
+
+					&
+						> div:has([role='list']):has(a[href*='qdr:d'], a[href*='qdr:w']):has(
+							a[href*='qdr:m'],
+							a[href*='qdr:y']
+						) {
+						order: 4;
+					}
+
+					&
+						> div:has([role='list']):is(
+							:has(a[href*='il:cl']):has(a[href*='il:ol']),
+							:has(a[href*='il:']):has(a[href*='/search?']:not([href*='il:'])),
+							:has(a[href*='sur:cl']):has(a[href*='sur:ol']),
+							:has(a[href*='sur:']):has(a[href*='/search?']:not([href*='sur:']))
+						) {
+						order: 5;
+					}
+				}
+
+				/* Arrange the 12 color swatches into a neat 6-column grid (2 rows of 6)
+         * and normalize hover/focus/active rings to remove conflicting outlines. */
+				&
+					#hdtb
+					[role='list']
+					[role='list']
+					[role='listitem']
+					:is(
+						div:has(> a[href*='isc:red'], > a[href*='isc:orange']):has(
+								> a[href*='isc:blue'],
+								> a[href*='isc:green']
+							),
+						div:has(> * > a[href*='isc:red'], > * > a[href*='isc:orange']):has(
+								> * > a[href*='isc:blue'],
+								> * > a[href*='isc:green']
+							)
+					) {
+					display: grid !important;
+					grid-template-columns: repeat(6, 18px) !important;
+					gap: 6px !important;
+					align-items: center !important;
+					justify-items: center !important;
+					justify-content: start !important;
+					width: 100% !important;
+					height: auto !important;
+					padding: 4px 8px !important;
+					box-sizing: border-box !important;
+
+					& > :not(a) {
+						display: flex !important;
+						align-items: center !important;
+						justify-content: center !important;
+						width: auto !important;
+						min-width: 0 !important;
+						margin: 0 !important;
+						padding: 0 !important;
+						border-color: transparent !important;
+						outline: none !important;
+						box-shadow: none !important;
+					}
+
+					& a {
+						display: block !important;
+						margin: 0 !important;
+						border-radius: 3px !important;
+						border-color: var(--gsb-border) !important;
+						outline: none !important;
+						box-shadow: none !important;
+
+						& :is(span, div) {
+							border-color: var(--gsb-border) !important;
+							outline: none !important;
+							box-shadow: none !important;
+						}
+
+						&:is(:hover, :focus-visible) {
+							outline: 2px solid var(--gsb-muted) !important;
+							outline-offset: 1px !important;
+							box-shadow: none !important;
+						}
+					}
+
+					/* Active swatch outline: selected wrapper carries a second state class
+           * (currently "KXvaXe UwKrPc" vs "KXvaXe" on the other 11). Guarding with
+           * :has(> :not(a):not([class*=" "])) prevents outlining all 12 if Google
+           * ever adds a second shared utility class to every wrapper. */
+					&:has(> :not(a):not([class*=' '])) > :not(a)[class*=' '] > a {
+						outline: 2px solid var(--gsb-text) !important;
+						outline-offset: 1px !important;
+						box-shadow: none !important;
+					}
+				}
+			}
+
+			/* Raise resting opacity when any non-default filter is active
+       * (wrapped in :where() so hover/focus-within always wins). */
+			&:where(
+					:has(
+						:is(#tsf, #hdtb) input:is([name='tbs'], [name='lr'])[value]:not([value='']),
+						#hdtb [role='list'] [role='list'] > :not(:first-child) a[aria-current='page'],
+						#hdtb [role='button'][aria-controls] a:not([href])
+					)
+				)
+				#hdtb {
+				opacity: 0.78;
+			}
+
+			& #hdtb:is(:hover, :focus-within) {
+				opacity: 1;
+				z-index: 200 !important;
+			}
+		}
+	}
+}
